@@ -1,5 +1,5 @@
-import { PixelGlyphStudio } from "@/components/pixel-glyph/pixel-glyph-studio";
+import { AppShell } from "@/modules/shared-core/components/app-shell";
 
 export default function Home() {
-  return <PixelGlyphStudio />;
+  return <AppShell />;
 }

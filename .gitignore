@@ -37,3 +37,12 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python
+__pycache__/
+*.pyc
+.dev-*.log
+
+# local runtime state (never commit user data)
+backend/.omnivision_rag.db*
+backend/.omnivision_settings.json

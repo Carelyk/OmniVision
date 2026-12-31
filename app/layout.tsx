@@ -9,8 +9,9 @@ import {
 } from "next/font/google"
 
 import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils"
+import { ThemeProvider } from "@/modules/shared-core/components/theme-provider"
+import { GlobalZoomLock } from "@/modules/shared-core/components/global-zoom-lock"
+import { cn } from "@/modules/shared-core/lib/utils"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" })
@@ -20,8 +21,8 @@ const ibmPlexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], 
 const courierPrime = Courier_Prime({ subsets: ["latin"], weight: ["400"], variable: "--font-courier" })
 
 export const metadata: Metadata = {
-  title: "PixelGlyph — Client-Side ASCII & Braille Studio",
-  description: "Convert images into ASCII and Braille art in your browser, with live editing and export.",
+  title: "OmniVision — Local Vision, Image & PDF Studio",
+  description: "OmniVision is a local-first studio for image processing, computer vision, document scanning, and PDF tools.",
   icons: {
     icon: "/icon.svg",
   },
@@ -54,6 +55,7 @@ export default function RootLayout({
       )}
     >
       <body className="h-screen w-screen overflow-hidden bg-background text-foreground">
+        <GlobalZoomLock />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

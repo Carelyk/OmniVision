@@ -1,0 +1,34 @@
+# OmniVision Studio - Python compute backend (FastAPI on 127.0.0.1:23005)
+# Install: python -m pip install --user -r backend/requirements.txt
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+numpy
+scipy
+Pillow
+opencv-python-headless
+scikit-image
+imageio
+tifffile
+pypdf
+PyMuPDF
+pdfplumber
+reportlab
+python-docx
+python-pptx
+openpyxl
+onnxruntime
+scikit-learn
+
+# Optional heavy / domain packages (uncomment after install):
+# pydicom
+# pytesseract
+# pyzbar
+# easyocr
+# paddleocr
+# torch
+# ultralytics
+
+# External binaries checked by /health:
+# tesseract, ffmpeg, magick, smoffice (LibreOffice), gs (Ghostscript), matlab
