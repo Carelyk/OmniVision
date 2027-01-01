@@ -284,6 +284,9 @@ export function ConvertTools({ file, emit }: PdfToolProps) {
         <Button type="button" size="sm" className="h-7 text-[11px]" disabled={!file || !!busy} onClick={() => void toPdfA()}>
           Convert to PDF/A
         </Button>
+        <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+          Ghostscript is used when installed. Otherwise a PDF/A-1b XMP metadata fallback is returned and has not been validated with a full PDF/A conformance validator.
+        </p>
       </div>
 
       <div className="rounded-lg border border-border bg-muted/20 p-2">

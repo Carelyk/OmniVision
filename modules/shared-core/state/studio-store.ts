@@ -19,6 +19,12 @@ export interface StudioState {
   perfOpen: boolean
   undoDepth: number
   redoDepth: number
+  /** Opaque per-segment editor state persisted inside `.omnivision` workspaces. */
+  segmentState: unknown | null
+  /** Incremented whenever a workspace is loaded so the active segment can hydrate. */
+  segmentStateNonce: number
+  /** Incremented on any persisted change so autosave can debounce again. */
+  workspaceRevision: number
 }
 
 type Listener = () => void
@@ -41,6 +47,35 @@ let state: StudioState = {
   perfOpen: false,
   undoDepth: 0,
   redoDepth: 0,
+  segmentState: null,
+  segmentStateNonce: 0,
+  workspaceRevision: 0,
+}
+
+/** Called by the active segment whenever its persisted editor state changes. */
+export function updateSegmentState(segmentState: unknown) {
+  state = { ...state, segmentState, workspaceRevision: state.workspaceRevision + 1 }
+  emit()
+}
+
+let segmentHydrator: ((state: unknown) => void) | null = null
+
+/** The active segment registers a callback that applies persisted editor state after a workspace load. */
+export function registerSegmentHydrator(handler: ((state: unknown) => void) | null) {
+  segmentHydrator = handler
+  if (handler && state.segmentState) {
+    const pending = state.segmentState
+    queueMicrotask(() => {
+      if (segmentHydrator === handler) handler(pending)
+    })
+  }
+}
+
+/** Called after a workspace snapshot is applied; bumps the nonce so the segment hydrates. */
+export function restoreSegmentState(segmentState: unknown) {
+  state = { ...state, segmentState: segmentState ?? null, segmentStateNonce: state.segmentStateNonce + 1 }
+  emit()
+  segmentHydrator?.(state.segmentState)
 }
 
 export interface HistoryStacks {

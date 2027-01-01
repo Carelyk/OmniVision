@@ -16,7 +16,7 @@ export interface WorkspaceAssetRecord {
 
 export interface WorkspaceSnapshot {
   format: "omnivision-workspace"
-  version: 1
+  version: 2
   savedAt: string
   segment: SegmentId
   activeAssetId: string | null
@@ -25,16 +25,37 @@ export interface WorkspaceSnapshot {
   undoDepth: number
   redoDepth: number
   undoStacks?: { past: unknown[]; present: unknown | null; future: unknown[] }
+  /** Segment-specific editor state (PixelGlyph stores settings, layers and colors here). */
+  segmentState?: unknown
+  /** Set when the snapshot was produced by migrating an older workspace file. */
+  migratedFrom?: 1
 }
 
 const AUTOSAVE_KEY = "omnivision:autosave:v1"
+const SUPPORTED_VERSIONS = new Set([1, 2])
 
+/**
+ * Validate a workspace object of any supported version.
+ * Version 1 files are migrated forward: the v1 fields are preserved and `segmentState` stays
+ * undefined so the segment falls back to safe defaults. Unknown/corrupt files return null.
+ */
 export function validateSnapshot(raw: unknown): WorkspaceSnapshot | null {
   if (!raw || typeof raw !== "object") return null
-  const obj = raw as Partial<WorkspaceSnapshot>
-  if (obj.format !== "omnivision-workspace" || obj.version !== 1) return null
+  const obj = raw as Partial<WorkspaceSnapshot> & { version?: unknown }
+  if (obj.format !== "omnivision-workspace") return null
+  if (typeof obj.version !== "number" || !SUPPORTED_VERSIONS.has(obj.version)) return null
   if (!obj.segment || !Array.isArray(obj.assets) || !Array.isArray(obj.recipes)) return null
-  return obj as WorkspaceSnapshot
+  const version = obj.version as number
+  const base = obj as WorkspaceSnapshot
+  if (version === 1) {
+    return {
+      ...base,
+      version: 2,
+      migratedFrom: 1,
+      segmentState: undefined,
+    }
+  }
+  return base
 }
 
 export function parseWorkspaceFile(text: string): WorkspaceSnapshot {
@@ -45,7 +66,9 @@ export function parseWorkspaceFile(text: string): WorkspaceSnapshot {
     throw new Error("Workspace file is not valid JSON.")
   }
   const snapshot = validateSnapshot(parsed)
-  if (!snapshot) throw new Error("File is not an OmniVision .omnivision workspace (expected format omnivision-workspace v1).")
+  if (!snapshot) {
+    throw new Error("File is not an OmniVision .omnivision workspace (expected format omnivision-workspace v1 or v2).")
+  }
   return snapshot
 }
 
@@ -57,6 +80,7 @@ export async function serializeWorkspaceWithAssets(
     undoDepth: number
     redoDepth: number
     undoStacks?: { past: unknown[]; present: unknown | null; future: unknown[] }
+    segmentState?: unknown
     assets: Array<{ id: string; name: string; kind: string; mime: string; blob: Blob; source: string; width?: number; height?: number; pages?: number; text?: string }>
   },
 ): Promise<WorkspaceSnapshot> {
@@ -82,7 +106,7 @@ export async function serializeWorkspaceWithAssets(
   }
   return {
     format: "omnivision-workspace",
-    version: 1,
+    version: 2,
     savedAt: new Date().toISOString(),
     segment: base.segment,
     activeAssetId: base.activeAssetId,
@@ -91,6 +115,7 @@ export async function serializeWorkspaceWithAssets(
     undoDepth: base.undoDepth,
     redoDepth: base.redoDepth,
     undoStacks: base.undoStacks,
+    segmentState: base.segmentState ?? undefined,
   }
 }
 
@@ -111,7 +136,7 @@ export async function saveAutosave(snapshot: WorkspaceSnapshot): Promise<void> {
 
 export async function loadAutosave(): Promise<WorkspaceSnapshot | null> {
   try {
-    const raw = await get<WorkspaceSnapshot>(AUTOSAVE_KEY)
+    const raw = await get<unknown>(AUTOSAVE_KEY)
     return validateSnapshot(raw)
   } catch {
     return null

@@ -9,7 +9,7 @@ export type FilterPresetId =
   | "manga-line-art"
   | "high-contrast-silhouette";
 
-export type GlyphMode = "braille" | "letters" | "numbers" | "symbols";
+export type GlyphMode = "braille" | "blocks" | "boxline" | "letters" | "numbers" | "symbols";
 export type DitherMode =
   | "manual"
   | "otsu"
@@ -20,7 +20,25 @@ export type DitherMode =
   | "stucki";
 export type EdgeMode = "none" | "sobel" | "canny" | "dog";
 export type SmoothMode = "off" | "bilateral" | "kuwahara";
-export type EditTool = "pan" | "add" | "erase";
+export type EditTool =
+  | "pan"
+  | "add"
+  | "stamp"
+  | "erase"
+  | "fill"
+  | "text"
+  | "marquee"
+  | "line"
+  | "rect"
+  | "rect-filled"
+  | "ellipse"
+  | "ellipse-filled"
+  | "eyedropper";
+export type ShapeTool = "line" | "rect" | "rect-filled" | "ellipse" | "ellipse-filled";
+export type FrameStyle = "single" | "double" | "rounded" | "heavy";
+export type ResizeAnchor = "start" | "center" | "end";
+export type MirrorAxis = "x" | "y";
+export type CodeLanguage = "python" | "typescript" | "javascript" | "bash";
 
 export interface SourceSettings {
   rotation: 0 | 90 | 180 | 270;
@@ -125,11 +143,59 @@ export type WorkerResponse =
   | CacheMissResponse
   | WorkerErrorResponse;
 
-export interface GridSnapshot {
+/** Optional per-cell foreground/background override. Missing fields fall back to the global palette. */
+export interface CellColor {
+  fg?: string;
+  bg?: string;
+}
+
+/** One independent editor layer. Layers are stored bottom first (index 0 is the bottom layer). */
+export interface GlyphLayer {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  grid: string[];
+  /** Keyed by cell index (`row * cols + col`). */
+  colorMap: Record<string, CellColor>;
+}
+
+/** Multi-layer glyph document. `cols` / `rows` are the canvas dimensions in cells. */
+export interface GlyphDocument {
+  cols: number;
+  rows: number;
+  layers: GlyphLayer[];
+  activeLayerId: string;
+}
+
+/** Rectangular marquee selection in cell coordinates. */
+export interface SelectionRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Complete editor state captured by undo/redo. */
+export interface GlyphSnapshot {
+  doc: GlyphDocument;
+  selection: SelectionRect | null;
+}
+
+/** Composed visible grid with per-cell colors resolved from all visible layers. */
+export interface ComposedGrid {
   lines: string[];
   cols: number;
   rows: number;
   glyphs: number;
+  colors: Record<string, CellColor>;
+}
+
+/** Cells copied from a layer for marquee copy/paste. */
+export interface ClipboardCells {
+  cols: number;
+  rows: number;
+  cells: Array<{ dx: number; dy: number; ch: string; color?: CellColor }>;
 }
 
 export interface PalettePreset {
@@ -142,4 +208,25 @@ export interface FilterPreset {
   id: FilterPresetId;
   filters: Partial<FilterSettings>;
   glyph: Partial<GlyphSettings>;
+}
+
+/** Persisted PixelGlyph editor state inside `.omnivision` workspaces. */
+export interface PixelGlyphWorkspaceState {
+  settings: ProcessorSettings;
+  background: string;
+  foreground: string;
+  activePreset: string | null;
+  tool: EditTool;
+  brushSize: number;
+  stampChar: string;
+  fillMatchColor: boolean;
+  paintFgEnabled: boolean;
+  paintBgEnabled: boolean;
+  cellFg: string;
+  cellBg: string;
+  gridLines: boolean;
+  rulers: boolean;
+  mirrorX: boolean;
+  mirrorY: boolean;
+  snapshot: GlyphSnapshot | null;
 }

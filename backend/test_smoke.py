@@ -95,6 +95,34 @@ def test_run_recipe() -> None:
     assert data.get("file_b64") and data.get("filename")
 
 
+def _sample_png_b64() -> str:
+    import io as _io
+
+    from PIL import Image
+
+    buf = _io.BytesIO()
+    Image.new("RGB", (24, 16), (30, 120, 60)).save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def test_domain_real_op() -> None:
+    payload = {"image_b64": _sample_png_b64(), "op": "ndvi", "params": {"mode": "ndvi"}}
+    status, body = _post_json("/api/domain/ops", payload)
+    assert status == 200, f"/api/domain/ops ndvi returned {status}: {body[:200]!r}"
+    data = json.loads(body)
+    assert data.get("ok") is True and data.get("image_b64"), f"ndvi result missing image: {data}"
+    assert "index mean" in str(data.get("note", "")), f"unexpected note: {data.get('note')}"
+
+
+def test_domain_optional_model_honest() -> None:
+    payload = {"image_b64": _sample_png_b64(), "op": "flow-raft", "params": {}}
+    status, body = _post_json("/api/domain/ops", payload)
+    assert status == 409, f"flow-raft should be 409 not-installed, got {status}"
+    data = json.loads(body)
+    detail = str(data.get("detail", ""))
+    assert "RAFT" in detail and ("not bundled" in detail or "requires" in detail), f"unclear 409 detail: {detail}"
+
+
 def io_bytes(body: bytes):
     import io
 
@@ -102,7 +130,7 @@ def io_bytes(body: bytes):
 
 
 def main() -> int:
-    tests = [test_health, test_to_pdfa, test_rag_stats, test_run_recipe]
+    tests = [test_health, test_to_pdfa, test_rag_stats, test_run_recipe, test_domain_real_op, test_domain_optional_model_honest]
     failures = 0
     for test in tests:
         try:

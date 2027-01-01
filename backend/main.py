@@ -41,6 +41,8 @@ app.add_middleware(
         "http://localhost:23004",
         "http://127.0.0.1:23005",
     ],
+    # Parallel local dev/preview ports (for example 23007, 23008) are still loopback only.
+    allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

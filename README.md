@@ -15,6 +15,16 @@ OmniVision is a local-first modular monolith for image, glyph, document, PDF and
 - Phase 9 - Script Nodes: embedded JavaScript pixel kernel editor (Web Worker) and Python OpenCV/Pillow script editor (FastAPI, sandboxed allowlist), saveable as reusable Recipe Builder nodes.
 - Phase 10 - Workspace and Profiler: `.omnivision` workspace save/load (active segment, tray, recipes, undo/redo stacks), IndexedDB autosave + auto-recovery, Performance Profiler HUD (canvas FPS, filter latency, active compute tier).
 
+## Segment 01 - PixelGlyph Pro (ANSI, Block & TUI Art Studio)
+
+- **Six glyph engines** switchable from the sub-header and the Glyph tab: `Braille` (2x4, 7 dithering modes), `Blocks` (1x2 half blocks with `▀ ▄ █ ░ ▒ ▓` and space), `Box Line` (Sobel gradient plus neighbour connectivity mapped to `─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼ ╱ ╲`), `Letters`, `Numbers`, and `Symbols` (classic ramp, Directional Edge Flow, Custom Character Ramp). Background Cutoff and Treat Transparent as Empty apply across modes; mode-specific controls only appear when relevant, and switching modes never discards the source image or workspace state.
+- **Editor tools** on the Edit tab: View/Pan, Add brush, Stamp, Erase, Flood Fill (4-way BFS bounded by character or character+colour), Text Type (typing past the right edge wraps to the next row and the final row wraps to the first), Rectangular Marquee (drag, move, `Ctrl/Cmd+C`, `Ctrl/Cmd+V`, Delete), Line, Rect, Filled Rect, Ellipse, Filled Ellipse (Bresenham rasterization with ghost preview and one final change on pointer release), Eyedropper (including `Alt+Click`), Mirror X/Y, Nudge, Resize Canvas with start/center/end anchors, Cell Grid Lines, Coordinate Rulers, and Wrap in TUI Frame (Single, Double, Rounded, Heavy with optional Top Title and Bottom Label). Editor shortcuts only fire while the canvas has focus, never inside text inputs.
+- **Glyph Stamps**: Blocks & Shade, Geometric & Stickers, Box & Lines, CLI Symbols. Picking a stamp switches straight to the Stamp tool.
+- **Multi-layer document**: `GlyphDocument { cols, rows, layers, activeLayerId }`, each layer `{ id, name, visible, locked, grid, colorMap }`. Layers panel supports Add, Duplicate, Rename, Hide/Show, Lock/Unlock, Move Up/Down, Merge Down, Delete. Composition is bottom-to-top over the active background; locked or hidden layers reject edits. Per-cell foreground/background colours live in `colorMap` and survive copy, paste, and merge. Palette presets include Cyber Cyan (`#09090B` / `#00F5D4`) and Neon Rose (`#09090B` / `#FF2D87`).
+- **Undo/Redo** snapshot history covers every document and colour mutation; one pointer drag or shape drag is one undo step (60-step limit). Regenerating glyphs from filters after manual edits shows a banner with explicit Apply / Keep edits choices instead of silently discarding work.
+- **Exports**: Copy Text, Copy HTML/JSX, Copy ANSI (true-color `38;2;R;G;B` / `48;2;R;G;B` SGR with control-sequence sanitization and trailing reset), Copy as Code (Python `ART = [...]`, TypeScript/JavaScript, Bash `printf` with proper escaping), `.TXT`, `.SVG`, `.PNG`, Save to Obsidian, plus the live code preview. Every format composes all visible layers, per-cell colours, the active glyph mode, and the TUI frame. Plain text keeps characters and layout only; colours, layers, and editable structure require `.omnivision`, SVG, or PNG.
+- **Workspace `.omnivision` v2** stores the PixelGlyph `segmentState` (settings, palette, editor options, document snapshot, history) alongside tray assets, recipes, and undo stacks. v1 files migrate safely to v2 with defaults. IndexedDB autosave restores the last session. Malformed files raise a clear error and leave the active workspace untouched.
+
 ## Architecture
 
 ```
@@ -65,7 +75,15 @@ bun run dev
 
 Production build: `bun run build` then `bun run start`.
 
-Checks: `bun run typecheck`, `bun run lint`, `python -m compileall -q backend`.
+Checks: `bun run typecheck`, `bun run lint`, `bun run build`, `bun test`, `python -m compileall -q backend`, and with the backend live on port 23005 `python backend/test_smoke.py`.
+
+## Honest limitations
+
+- **PDF/A:** Ghostscript is preferred when installed. Without it, `/api/pdf/to-pdfa` returns a PDF/A-1b XMP metadata fallback that has not been validated with a full PDF/A conformance validator; the PDF Suite UI states this next to the button.
+- **Optional OCR / model engines:** DocScan OCR runs in the browser with Tesseract.js (and the PDF OCR layer uses the Tesseract CLI). PaddleOCR, EasyOCR, TrOCR, and handwriting models are not bundled and are reported as unavailable rather than simulated.
+- **Motion & 3D:** operations that need a trained model, video sequence, multi-view set, DICOM file, or depth data (for example RAFT, SORT/ByteTrack, SfM, NeRF, ArcFace, diffusion) return HTTP 409 with an explicit reason from `/api/domain/ops` and the workbench shows that message. Single-image operations that are implemented (NDVI/NDWI, Hounsfield windowing, optical flow against a shifted copy, stereoscopic disparity, metrology, steganography, codecs, vector quantization, quality metrics, and others) run on the Python backend.
+- **Tool Hub:** the 12 tool probes report real status per machine; optional tools such as MATLAB, PyTorch, Ultralytics, detectron2, and ImageMagick show NOT INSTALLED with an install command when absent.
+- **Backend CORS:** only loopback origins (`127.0.0.1` / `localhost` on any port) are allowed so parallel local preview ports work without opening the API to other hosts.
 
 ## Obsidian setup
 

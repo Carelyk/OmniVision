@@ -242,6 +242,9 @@ function SnipSpreadsheet() {
     <div className="flex h-full min-h-0 flex-col bg-card">
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-card px-3 py-2">
         <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Snip-to-Spreadsheet</span>
+        <span className="hidden text-[10px] text-muted-foreground sm:inline" title="Optional handwriting and recognition models are listed as unavailable in Tool Hub until installed">
+          OCR engine: Tesseract.js (PaddleOCR / EasyOCR / TrOCR and handwriting models are not bundled)
+        </span>
         <div className="ml-auto flex flex-wrap gap-1.5">
           <Button type="button" size="sm" variant="outline" className="h-7 gap-1 text-[11px]" disabled={!img || !!busy} onClick={() => void runOcr("snip")}>
             <ScanText className="size-3.5" />

@@ -9,7 +9,13 @@ import type {
   WorkerRequest,
   WorkerResponse,
 } from "../modules/seg-01-pixelglyph/lib/types";
-import { GLYPH_RAMPS, normalizeCustomRamp } from "../modules/seg-01-pixelglyph/lib/presets";
+import { cellAspect, GLYPH_RAMPS, normalizeCustomRamp, subPixelGrid } from "../modules/seg-01-pixelglyph/lib/presets";
+import {
+  blocksGridFromBits,
+  blocksManualChar,
+  connectBoxLines,
+  sobelGradients,
+} from "../modules/seg-01-pixelglyph/lib/glyph-engines";
 
 type Gray = Float32Array<ArrayBufferLike>;
 
@@ -686,9 +692,10 @@ function renderAscii(
   opaque: Uint8Array,
   id: number,
 ): ProcessResult {
-  const rampRaw = glyph.customRamp
+  const rampMode = glyph.mode === "letters" || glyph.mode === "numbers" || glyph.mode === "symbols" ? glyph.mode : "symbols";
+  const rampRaw = glyph.mode === "symbols" && glyph.customRamp
     ? normalizeCustomRamp(glyph.customRamp)
-    : GLYPH_RAMPS[glyph.mode as Exclude<GlyphMode, "braille">];
+    : GLYPH_RAMPS[rampMode];
   const ramp = Array.from(rampRaw.length >= 2 ? rampRaw : " .:-=+*#%@");
   const cutoff = clamp(glyph.asciiCutoff, 0, 240);
   const denom = Math.max(1, 255 - cutoff);
@@ -721,6 +728,77 @@ function renderAscii(
       if (ch !== " " && ch !== "\u2800") glyphCount++;
     }
     lines[r] = line;
+  }
+  return { type: "result", id, cols, rows, text: lines.join("\n"), glyphs: glyphCount };
+}
+
+/**
+ * Blocks engine: 1x2 vertical sub-pixels.
+ * Manual dithering maps luminance to half blocks and shade characters (see blocksManualChar).
+ * Every other dither method quantizes the 2x sub-pixels to bits and maps them to ▀ ▄ █ or space.
+ */
+function renderBlocks(
+  gray: Gray,
+  w: number,
+  cols: number,
+  rows: number,
+  glyph: GlyphSettings,
+  opaque: Uint8Array,
+  id: number,
+): ProcessResult {
+  const lines: string[] = new Array(rows);
+  if (glyph.dither === "manual") {
+    const cutoff = clamp(glyph.asciiCutoff, 0, 240);
+    let glyphCount = 0;
+    for (let r = 0; r < rows; r++) {
+      let line = "";
+      for (let c = 0; c < cols; c++) {
+        const topIdx = r * 2 * w + c;
+        const bottomIdx = (r * 2 + 1) * w + c;
+        const topOpaque = Boolean(opaque[topIdx]);
+        const bottomOpaque = Boolean(opaque[bottomIdx]);
+        const ch = blocksManualChar(
+          topOpaque ? gray[topIdx] : 0,
+          bottomOpaque ? gray[bottomIdx] : 0,
+          cutoff,
+          topOpaque,
+          bottomOpaque,
+        );
+        line += ch;
+        if (ch !== " ") glyphCount++;
+      }
+      lines[r] = line;
+    }
+    return { type: "result", id, cols, rows, text: lines.join("\n"), glyphs: glyphCount };
+  }
+  const bits = quantize(gray, w, rows * 2, glyph.dither, glyph.threshold, opaque);
+  const out = blocksGridFromBits(bits, cols, rows, opaque);
+  let glyphCount = 0;
+  for (const line of out) {
+    for (const ch of line) if (ch !== " ") glyphCount++;
+  }
+  return { type: "result", id, cols, rows, text: out.join("\n"), glyphs: glyphCount };
+}
+
+/**
+ * Box Line engine: Sobel gradients on the cell grid. A cell becomes a line junction when its
+ * gradient magnitude passes the adaptive cut derived from the threshold slider. Junction
+ * characters come from 4-neighbour connectivity (see connectBoxLines).
+ */
+function renderBoxLine(
+  gray: Gray,
+  cols: number,
+  rows: number,
+  glyph: GlyphSettings,
+  opaque: Uint8Array,
+  id: number,
+): ProcessResult {
+  const { mag, gx, gy } = sobelGradients(gray, cols, rows);
+  const cut = Math.max(4, (255 - clamp(glyph.threshold, 0, 255)) * 0.4);
+  const lines = connectBoxLines(mag, gx, gy, cols, rows, cut, opaque);
+  let glyphCount = 0;
+  for (const line of lines) {
+    for (const ch of line) if (ch !== " ") glyphCount++;
   }
   return { type: "result", id, cols, rows, text: lines.join("\n"), glyphs: glyphCount };
 }
@@ -781,11 +859,11 @@ function prepareBase(req: PrepareRequest): PreparedBase {
   }
 
   const charW = clamp(Math.round(glyph.charWidth), 30, 260);
-  const cellAspect = glyph.mode === "braille" ? 0.5 : 0.6;
   const cols = charW;
-  const rows = Math.max(1, Math.round((cols * (h / w) * cellAspect) / glyph.aspectFineTune));
-  const dw = cols * (glyph.mode === "braille" ? 2 : 1);
-  const dh = rows * (glyph.mode === "braille" ? 4 : 1);
+  const rows = Math.max(1, Math.round((cols * (h / w) * cellAspect(glyph.mode)) / glyph.aspectFineTune));
+  const sub = subPixelGrid(glyph.mode);
+  const dw = cols * sub.x;
+  const dh = rows * sub.y;
 
   // Downscale high-resolution source to the target grid using Lanczos3 when shrinking.
   const downscaled = resampleLanczos(r, g, b, a, w, h, dw, dh);
@@ -874,6 +952,12 @@ function processFromBase(base: PreparedBase, req: ProcessRequest): ProcessResult
   if (base.mode === "braille") {
     const bits = quantize(gray, base.w, base.h, glyph.dither, glyph.threshold, base.opaque);
     return renderBraille(bits, base.w, base.cols, base.rows, req.id);
+  }
+  if (base.mode === "blocks") {
+    return renderBlocks(gray, base.w, base.cols, base.rows, glyph, base.opaque, req.id);
+  }
+  if (base.mode === "boxline") {
+    return renderBoxLine(gray, base.cols, base.rows, glyph, base.opaque, req.id);
   }
   return renderAscii(gray, base.edgeMap, base.w, base.cols, base.rows, glyph, base.opaque, req.id);
 }

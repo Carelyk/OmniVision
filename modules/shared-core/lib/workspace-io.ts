@@ -7,6 +7,7 @@ import {
   getStudioState,
   replaceWorkspace,
   restoreHistoryStacks,
+  restoreSegmentState,
   showToast,
   useStudio,
 } from "@/modules/shared-core/state/studio-store"
@@ -32,6 +33,7 @@ export async function buildSnapshot(): Promise<WorkspaceSnapshot> {
     undoDepth: stacks?.past.length ?? state.undoDepth,
     redoDepth: stacks?.future.length ?? state.redoDepth,
     undoStacks: stacks ?? undefined,
+    segmentState: state.segmentState ?? undefined,
     assets: state.tray.map((asset) => ({
       id: asset.id,
       name: asset.name,
@@ -74,6 +76,7 @@ export function applySnapshot(snapshot: WorkspaceSnapshot): number {
   if (snapshot.undoStacks) {
     restoreHistoryStacks(snapshot.undoStacks)
   }
+  restoreSegmentState(snapshot.segmentState ?? null)
   return assets.length
 }
 
@@ -115,6 +118,7 @@ export function useWorkspacePersistence() {
   const recipes = useStudio((s) => s.recipes)
   const segment = useStudio((s) => s.segment)
   const activeAssetId = useStudio((s) => s.activeAssetId)
+  const workspaceRevision = useStudio((s) => s.workspaceRevision)
 
   React.useEffect(() => {
     let restored = false
@@ -134,12 +138,13 @@ export function useWorkspacePersistence() {
 
   React.useEffect(() => {
     scheduleAutosave()
-  }, [tray, recipes, segment, activeAssetId])
+  }, [tray, recipes, segment, activeAssetId, workspaceRevision])
 }
 
 export async function resetWorkspace() {
   await clearAutosave()
   replaceWorkspace({ segment: "seg-01-pixelglyph", activeAssetId: null, assets: [], recipes: [] })
+  restoreSegmentState(null)
   showToast("Workspace cleared and autosave reset.")
 }
 

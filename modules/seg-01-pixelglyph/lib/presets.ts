@@ -13,7 +13,7 @@ import type {
  * Density ramps ordered from lightest visual ink to heaviest.
  * Index 0 is always the empty background character.
  */
-export const GLYPH_RAMPS: Record<Exclude<GlyphMode, "braille">, string> = {
+export const GLYPH_RAMPS: Record<"letters" | "numbers" | "symbols", string> = {
   letters: " .,:;ilI!tfrxnuvczXYUJCLQOZmwpqdbkhaMWNBHK",
   numbers: " .1742356908",
   symbols: " .:-=+*#%@",
@@ -21,10 +21,14 @@ export const GLYPH_RAMPS: Record<Exclude<GlyphMode, "braille">, string> = {
 
 export const GLYPH_LABELS: Record<GlyphMode, string> = {
   braille: "Braille",
+  blocks: "Blocks",
+  boxline: "Box Line",
   letters: "Letters",
   numbers: "Numbers",
   symbols: "Symbols",
 };
+
+export const GLYPH_MODES: GlyphMode[] = ["braille", "blocks", "boxline", "letters", "numbers", "symbols"];
 
 export const FONT_OPTIONS: Array<{ value: FontOption; label: string }> = [
   { value: "system", label: "Inter Mono / System Mono" },
@@ -38,9 +42,47 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   { name: "Obsidian Mono", background: "#09090B", foreground: "#FAFAFA" },
   { name: "Electric Violet", background: "#09090B", foreground: "#A78BFA" },
   { name: "Warm Amber", background: "#09090B", foreground: "#FBBF24" },
-  { name: "Cyber Cyan", background: "#09090B", foreground: "#38BDF8" },
+  { name: "Cyber Cyan", background: "#09090B", foreground: "#00F5D4" },
+  { name: "Neon Rose", background: "#09090B", foreground: "#FF2D87" },
   { name: "Paper Light", background: "#FAFAFA", foreground: "#18181B" },
 ];
+
+/** Glyph stamp palette, grouped exactly as shown in the Edit tab. */
+export const STAMP_GROUPS: Array<{ id: string; chars: string[] }> = [
+  {
+    id: "blocksShade",
+    chars: Array.from("█▓▒░▀▄▌▐■▪▫"),
+  },
+  {
+    id: "geometricStickers",
+    chars: Array.from("▲▼◄►◆◇◈◎●○◉✦✧"),
+  },
+  {
+    id: "boxLines",
+    chars: Array.from("─│┌┐└┘├┤┬┴┼╱╲╳═║"),
+  },
+  {
+    id: "cliSymbols",
+    chars: Array.from("★✓✕➜›»•⌘❖"),
+  },
+];
+
+export const FRAME_STYLE_OPTIONS: Array<{ value: "single" | "double" | "rounded" | "heavy"; label: string; sample: string }> = [
+  { value: "single", label: "Single", sample: "┌─┐" },
+  { value: "double", label: "Double", sample: "╔═╗" },
+  { value: "rounded", label: "Rounded", sample: "╭─╮" },
+  { value: "heavy", label: "Heavy", sample: "┏━┓" },
+];
+
+/** Default glyph written by the Brush Add tool per engine. */
+export const ADD_GLYPH: Record<GlyphMode, string> = {
+  braille: "\u28FF",
+  blocks: "█",
+  boxline: "┼",
+  letters: "#",
+  numbers: "8",
+  symbols: "@",
+};
 
 export const DEFAULT_SOURCE: SourceSettings = {
   rotation: 0,
@@ -97,7 +139,7 @@ export const FILTER_PRESETS: FilterPreset[] = [
   {
     id: "default",
     filters: { ...DEFAULT_FILTERS },
-    glyph: { dither: "manual", threshold: 128, invert: false, directionalFlow: false, asciiCutoff: 6 },
+    glyph: { mode: "braille", dither: "manual", threshold: 128, invert: false, directionalFlow: false, asciiCutoff: 6 },
   },
   {
     id: "high-detail-braille",
@@ -159,13 +201,22 @@ export const FILTER_PRESETS: FilterPreset[] = [
 
 /** Cell aspect ratio (width / height) used for aspect-correction and canvas layout. */
 export function cellAspect(mode: GlyphMode): number {
-  return mode === "braille" ? 0.5 : 0.6;
+  if (mode === "braille") return 0.5;
+  if (mode === "blocks") return 0.5;
+  return 0.6;
+}
+
+/** Sub-pixel grid used by each engine: 2x4 for Braille, 1x2 for Blocks, 1x1 for the rest. */
+export function subPixelGrid(mode: GlyphMode): { x: number; y: number } {
+  if (mode === "braille") return { x: 2, y: 4 };
+  if (mode === "blocks") return { x: 1, y: 2 };
+  return { x: 1, y: 1 };
 }
 
 export function baseCellSize(mode: GlyphMode): { w: number; h: number; fontSize: number } {
-  return mode === "braille"
-    ? { w: 8, h: 16, fontSize: 16 }
-    : { w: 9.6, h: 16, fontSize: 16 };
+  if (mode === "braille") return { w: 8, h: 16, fontSize: 16 };
+  if (mode === "blocks") return { w: 8, h: 16, fontSize: 16 };
+  return { w: 9.6, h: 16, fontSize: 16 };
 }
 
 export function normalizeCustomRamp(raw: string): string {

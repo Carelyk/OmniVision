@@ -1,96 +1,31 @@
 "use client";
 
 import * as React from "react";
-import type { GridSnapshot, GlyphMode } from "./types";
+import { cloneSnapshot, sameSnapshot } from "./document";
+import type { GlyphSnapshot } from "./types";
 
 const MAX_HISTORY = 60;
 
-export function countGlyphs(lines: readonly string[]): number {
-  let count = 0;
-  for (let r = 0; r < lines.length; r++) {
-    const line = lines[r];
-    for (let c = 0; c < line.length; c++) {
-      const ch = line[c];
-      if (ch !== " " && ch !== "\u2800") count++;
-    }
-  }
-  return count;
-}
-
-export function cloneSnapshot(snapshot: GridSnapshot): GridSnapshot {
-  return {
-    lines: snapshot.lines.slice(),
-    cols: snapshot.cols,
-    rows: snapshot.rows,
-    glyphs: snapshot.glyphs,
-  };
-}
-
-export function blankSnapshot(cols: number, rows: number, mode: GlyphMode): GridSnapshot {
-  const blank = mode === "braille" ? "\u2800" : " ";
-  const lines = new Array<string>(rows).fill(blank.repeat(cols));
-  return { lines, cols, rows, glyphs: 0 };
-}
-
-export function paintSnapshot(
-  snapshot: GridSnapshot,
-  cells: readonly number[],
-  value: string,
-): GridSnapshot {
-  if (cells.length === 0) return snapshot;
-  const lines = snapshot.lines.slice();
-  const rowChars = new Map<number, string[]>();
-  let delta = 0;
-  for (const index of cells) {
-    const r = Math.floor(index / snapshot.cols);
-    const c = index % snapshot.cols;
-    if (r < 0 || r >= snapshot.rows || c < 0 || c >= snapshot.cols) continue;
-    const chars = rowChars.get(r) ?? Array.from(lines[r]);
-    const before = chars[c];
-    if (before === value) continue;
-    if (before !== " " && before !== "\u2800") delta--;
-    if (value !== " " && value !== "\u2800") delta++;
-    chars[c] = value;
-    rowChars.set(r, chars);
-  }
-  if (rowChars.size === 0) return snapshot;
-  for (const [r, chars] of rowChars) lines[r] = chars.join("");
-  return {
-    lines,
-    cols: snapshot.cols,
-    rows: snapshot.rows,
-    glyphs: snapshot.glyphs + delta,
-  };
-}
-
-function sameSnapshot(a: GridSnapshot | null, b: GridSnapshot | null): boolean {
-  if (a === b) return true;
-  if (!a || !b || a.cols !== b.cols || a.rows !== b.rows || a.lines.length !== b.lines.length) {
-    return false;
-  }
-  for (let i = 0; i < a.lines.length; i++) {
-    if (a.lines[i] !== b.lines[i]) return false;
-  }
-  return true;
-}
-
 export interface HistoryState {
-  past: GridSnapshot[];
-  present: GridSnapshot | null;
-  future: GridSnapshot[];
-  strokeBase: GridSnapshot | null;
+  past: GlyphSnapshot[];
+  present: GlyphSnapshot | null;
+  future: GlyphSnapshot[];
+  /** Snapshot captured at the start of the current drag stroke or gesture. */
+  strokeBase: GlyphSnapshot | null;
 }
 
 export type HistoryAction =
-  | { type: "setBase"; snapshot: GridSnapshot }
+  | { type: "setBase"; snapshot: GlyphSnapshot }
   | { type: "beginStroke" }
-  | { type: "paint"; cells: number[]; value: string }
+  /** During a stroke: replaces the present without creating history entries. */
+  | { type: "update"; snapshot: GlyphSnapshot }
+  /** Ends a stroke: pushes the pre-stroke snapshot as one undo step if anything changed. */
   | { type: "endStroke" }
+  /** One-shot mutation: pushes present into the past and replaces it. */
+  | { type: "commit"; snapshot: GlyphSnapshot }
   | { type: "undo" }
   | { type: "redo" }
-  | { type: "resetEdits"; base: GridSnapshot }
-  | { type: "clearCanvas"; blank: GridSnapshot }
-  | { type: "restoreStacks"; past: GridSnapshot[]; present: GridSnapshot | null; future: GridSnapshot[] };
+  | { type: "restoreStacks"; past: GlyphSnapshot[]; present: GlyphSnapshot | null; future: GlyphSnapshot[] };
 
 const INITIAL_STATE: HistoryState = {
   past: [],
@@ -99,7 +34,7 @@ const INITIAL_STATE: HistoryState = {
   strokeBase: null,
 };
 
-function pushPast(past: GridSnapshot[], snapshot: GridSnapshot): GridSnapshot[] {
+function pushPast(past: GlyphSnapshot[], snapshot: GlyphSnapshot): GlyphSnapshot[] {
   const next = past.concat(cloneSnapshot(snapshot));
   return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
 }
@@ -118,11 +53,10 @@ export function historyReducer(state: HistoryState, action: HistoryAction): Hist
         ...state,
         strokeBase: state.present ? cloneSnapshot(state.present) : null,
       };
-    case "paint": {
-      if (!state.present) return state;
-      const next = paintSnapshot(state.present, action.cells, action.value);
-      if (next === state.present) return state;
-      return { ...state, present: next };
+    case "update": {
+      if (!state.present) return { ...state, present: cloneSnapshot(action.snapshot) };
+      if (sameSnapshot(state.present, action.snapshot)) return state;
+      return { ...state, present: cloneSnapshot(action.snapshot) };
     }
     case "endStroke": {
       const base = state.strokeBase;
@@ -135,6 +69,18 @@ export function historyReducer(state: HistoryState, action: HistoryAction): Hist
         present: state.present,
         future: [],
         strokeBase: null,
+      };
+    }
+    case "commit": {
+      if (!state.present) {
+        return { past: [], present: cloneSnapshot(action.snapshot), future: [], strokeBase: null };
+      }
+      if (sameSnapshot(state.present, action.snapshot)) return state;
+      return {
+        past: pushPast(state.past, state.present),
+        present: cloneSnapshot(action.snapshot),
+        future: [],
+        strokeBase: state.strokeBase,
       };
     }
     case "undo": {
@@ -157,29 +103,11 @@ export function historyReducer(state: HistoryState, action: HistoryAction): Hist
         strokeBase: null,
       };
     }
-    case "resetEdits": {
-      if (!state.present || sameSnapshot(state.present, action.base)) return state;
-      return {
-        past: pushPast(state.past, state.present),
-        present: cloneSnapshot(action.base),
-        future: [],
-        strokeBase: null,
-      };
-    }
-    case "clearCanvas": {
-      if (!state.present || sameSnapshot(state.present, action.blank)) return state;
-      return {
-        past: pushPast(state.past, state.present),
-        present: cloneSnapshot(action.blank),
-        future: [],
-        strokeBase: null,
-      };
-    }
     case "restoreStacks": {
       return {
-        past: action.past.slice(-MAX_HISTORY),
+        past: action.past.slice(-MAX_HISTORY).map(cloneSnapshot),
         present: action.present ? cloneSnapshot(action.present) : null,
-        future: action.future.slice(0, MAX_HISTORY),
+        future: action.future.slice(0, MAX_HISTORY).map(cloneSnapshot),
         strokeBase: null,
       };
     }
@@ -188,7 +116,7 @@ export function historyReducer(state: HistoryState, action: HistoryAction): Hist
   }
 }
 
-export function useGridHistory() {
+export function useGlyphHistory() {
   const [state, dispatch] = React.useReducer(historyReducer, INITIAL_STATE);
   return { state, dispatch };
 }

@@ -28,6 +28,9 @@ export function GlyphPanel({
   const patch = (partial: Partial<GlyphSettings>) => onChange({ ...settings, ...partial });
   const aspect = cellAspect(settings.mode);
   const isBraille = settings.mode === "braille";
+  const isBlocks = settings.mode === "blocks";
+  const isBoxLine = settings.mode === "boxline";
+  const isSymbols = settings.mode === "symbols";
 
   const ditherOptions: Array<{ value: DitherMode; label: string }> = [
     { value: "manual", label: t.ditherManual },
@@ -41,10 +44,21 @@ export function GlyphPanel({
 
   const modeOptions: Array<{ value: GlyphMode; label: string }> = [
     { value: "braille", label: t.modeBraille },
+    { value: "blocks", label: t.modeBlocks },
+    { value: "boxline", label: t.modeBoxLine },
     { value: "letters", label: t.modeLetters },
     { value: "numbers", label: t.modeNumbers },
     { value: "symbols", label: t.modeSymbols },
   ];
+
+  const engineNote = isBraille
+    ? t.engineBrailleNote
+    : isBlocks
+      ? t.engineBlocksNote
+      : isBoxLine
+        ? t.engineBoxLineNote
+        : t.engineAsciiNote;
+  const cellLabel = isBraille || isBlocks ? t.cellBraille : t.cellMono;
 
   return (
     <div className="space-y-5">
@@ -66,7 +80,7 @@ export function GlyphPanel({
           value={settings.mode}
           onChange={(mode) => patch({ mode })}
           options={modeOptions}
-          className="grid-cols-2 rounded-xl"
+          className="grid-cols-3 rounded-xl"
         />
       </div>
 
@@ -80,10 +94,7 @@ export function GlyphPanel({
           onChange={(charWidth) => patch({ charWidth })}
         />
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          {formatMessage(t.aspectAutoHint, {
-            cell: isBraille ? t.cellBraille : t.cellMono,
-            aspect: aspect.toFixed(1),
-          })}
+          {formatMessage(t.aspectAutoHint, { cell: cellLabel, aspect: aspect.toFixed(1) })}
         </p>
         <SliderControl
           label={t.aspectFineTune}
@@ -98,7 +109,7 @@ export function GlyphPanel({
 
       <div className="space-y-3">
         <SectionTitle title={t.quantizationDithering} />
-        {isBraille ? (
+        {isBraille || isBlocks ? (
           <>
             <div className="space-y-1.5">
               <label className="text-xs text-muted-foreground">{t.algorithm}</label>
@@ -122,7 +133,20 @@ export function GlyphPanel({
                 </SelectContent>
               </Select>
             </div>
-            {settings.dither !== "otsu" ? (
+            {settings.dither === "otsu" ? (
+              <p className="text-[11px] text-muted-foreground">{t.otsuHint}</p>
+            ) : isBlocks && settings.dither === "manual" ? (
+              <>
+                <SliderControl
+                  label={t.backgroundCutoff}
+                  value={settings.asciiCutoff}
+                  min={0}
+                  max={140}
+                  onChange={(asciiCutoff) => patch({ asciiCutoff })}
+                />
+                <p className="text-[11px] leading-relaxed text-muted-foreground">{t.blocksDitherHint}</p>
+              </>
+            ) : (
               <SliderControl
                 label={t.threshold}
                 value={settings.threshold}
@@ -130,9 +154,20 @@ export function GlyphPanel({
                 max={255}
                 onChange={(threshold) => patch({ threshold })}
               />
-            ) : (
-              <p className="text-[11px] text-muted-foreground">{t.otsuHint}</p>
             )}
+            {isBlocks ? <p className="text-[11px] leading-relaxed text-muted-foreground">{t.blocksHint}</p> : null}
+          </>
+        ) : isBoxLine ? (
+          <>
+            <SliderControl
+              label={t.boxLineThreshold}
+              value={settings.threshold}
+              min={8}
+              max={250}
+              onChange={(threshold) => patch({ threshold })}
+            />
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{t.boxLineHint}</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{t.boxLineHighNote}</p>
           </>
         ) : (
           <>
@@ -143,41 +178,46 @@ export function GlyphPanel({
               max={140}
               onChange={(asciiCutoff) => patch({ asciiCutoff })}
             />
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label htmlFor="custom-ramp" className="text-xs text-muted-foreground">
-                  {t.customRamp}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => patch({ customRamp: "" })}
-                  disabled={!settings.customRamp}
-                  className="text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-40"
-                >
-                  {t.resetRamp}
-                </button>
-              </div>
-              <input
-                id="custom-ramp"
-                type="text"
-                value={settings.customRamp}
-                placeholder={GLYPH_RAMPS[settings.mode as Exclude<GlyphMode, "braille">]}
-                onChange={(e) => patch({ customRamp: e.target.value })}
-                className="h-8 w-full rounded-lg border border-border bg-background px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary"
-              />
-              <p className="text-[11px] leading-relaxed text-muted-foreground">{t.customRampHint}</p>
-            </div>
-            <SwitchControl
-              label={t.directionalFlow}
-              hint={t.directionalHint}
-              checked={settings.directionalFlow}
-              onCheckedChange={(directionalFlow) => patch({ directionalFlow })}
-            />
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{t.backgroundCutoffHint}</p>
+            {isSymbols ? (
+              <>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="custom-ramp" className="text-xs text-muted-foreground">
+                      {t.customRamp}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => patch({ customRamp: "" })}
+                      disabled={!settings.customRamp}
+                      className="text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-40"
+                    >
+                      {t.resetRamp}
+                    </button>
+                  </div>
+                  <input
+                    id="custom-ramp"
+                    type="text"
+                    value={settings.customRamp}
+                    placeholder={GLYPH_RAMPS.symbols}
+                    onChange={(e) => patch({ customRamp: e.target.value })}
+                    className="h-8 w-full rounded-lg border border-border bg-background px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary"
+                  />
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">{t.customRampHint}</p>
+                </div>
+                <SwitchControl
+                  label={t.directionalFlow}
+                  hint={t.directionalHint}
+                  checked={settings.directionalFlow}
+                  onCheckedChange={(directionalFlow) => patch({ directionalFlow })}
+                />
+              </>
+            ) : null}
           </>
         )}
         <SwitchControl label={t.invertColors} checked={settings.invert} onCheckedChange={(invert) => patch({ invert })} />
         <p className="rounded-lg border border-border bg-muted/30 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
-          {t.brailleOnlyHint}
+          {t.plainTextLimitation}
         </p>
       </div>
 
@@ -206,7 +246,7 @@ export function GlyphPanel({
       </div>
 
       <div className={cn("rounded-lg border border-border bg-muted/30 p-2.5 font-mono text-[11px] text-muted-foreground")}>
-        {isBraille ? t.engineBrailleNote : t.engineAsciiNote}
+        {engineNote}
       </div>
     </div>
   );
