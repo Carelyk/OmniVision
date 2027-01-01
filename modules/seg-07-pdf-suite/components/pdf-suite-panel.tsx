@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { FileText, FileUp, FolderCog, Image as ImageIcon, PenLine, ShieldCheck } from "lucide-react"
+import { FileText, FileUp, FolderCog, Image as ImageIcon, PenLine, ScanText, ShieldCheck } from "lucide-react"
 import { Button } from "@/modules/shared-core/components/ui/button"
+import { OcrReviewPanel, type OcrReviewSource } from "@/modules/shared-core/components/ocr-review-panel"
 import { addAsset, getAsset, showToast, useStudio } from "@/modules/shared-core/state/studio-store"
 import { downloadBlob } from "@/modules/shared-core/lib/image-io"
 import type { PdfFile } from "@/modules/seg-07-pdf-suite/lib/pdf-engine"
@@ -14,13 +15,14 @@ import { cn } from "@/modules/shared-core/lib/utils"
 import { IsolatedCanvasViewport } from "@/modules/shared-core/components/isolated-canvas-viewport"
 import { SegmentBadge } from "@/modules/shared-core/components/segment-icon"
 
-type TabId = "organize" | "convert" | "edit" | "security"
+type TabId = "organize" | "convert" | "edit" | "security" | "ocr"
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: "organize", label: "Organize", icon: FolderCog },
   { id: "convert", label: "Convert", icon: ImageIcon },
   { id: "edit", label: "Edit & Sign", icon: PenLine },
   { id: "security", label: "Security & AI", icon: ShieldCheck },
+  { id: "ocr", label: "OCR Review", icon: ScanText },
 ]
 
 export interface PdfToolProps {
@@ -37,10 +39,20 @@ function bytesToBlob(bytes: Uint8Array, mime: string): Blob {
 
 export function PdfSuitePanel() {
   const activeId = useStudio((s) => s.activeAssetId)
+  const tray = useStudio((s) => s.tray)
   const incoming = useStudio((s) => s.incoming)
   const [tab, setTab] = React.useState<TabId>("organize")
   const [file, setFile] = React.useState<PdfFile | null>(null)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
+  const activeAsset = tray.find((item) => item.id === activeId) ?? null
+  const ocrSource: OcrReviewSource | null = file
+    ? {
+        kind: "pdf",
+        assetId: activeAsset && activeAsset.kind === "pdf" ? activeAsset.id : null,
+        fileName: file.name,
+        bytes: file.bytes,
+      }
+    : null
 
   React.useEffect(() => {
     const asset = getAsset(activeId)
@@ -145,6 +157,11 @@ export function PdfSuitePanel() {
           {tab === "convert" ? <ConvertTools {...props} /> : null}
           {tab === "edit" ? <EditSignTools {...props} /> : null}
           {tab === "security" ? <SecurityAiTools {...props} /> : null}
+          {tab === "ocr" ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
+              <OcrReviewPanel source={ocrSource} />
+            </div>
+          ) : null}
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
@@ -154,6 +171,8 @@ export function PdfSuitePanel() {
             <PreviewPane file={file} title="Source document" />
           ) : tab === "edit" ? (
             <EditPreview file={file} />
+          ) : tab === "ocr" ? (
+            <PreviewPane file={file} title="OCR review source" />
           ) : (
             <SecurityPreview file={file} />
           )}

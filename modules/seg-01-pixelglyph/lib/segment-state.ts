@@ -1,4 +1,5 @@
 import { clampSelection, makeLayer, normalizeDocument, newLayerId } from "./document";
+import { sanitizeTimelineState } from "./timeline";
 import {
   DEFAULT_GLYPH,
   DEFAULT_SETTINGS,
@@ -215,5 +216,6 @@ export function sanitizePixelGlyphState(raw: unknown): PixelGlyphWorkspaceState 
     mirrorX: typeof obj.mirrorX === "boolean" ? obj.mirrorX : false,
     mirrorY: typeof obj.mirrorY === "boolean" ? obj.mirrorY : false,
     snapshot: obj.snapshot ? sanitizeSnapshot(obj.snapshot) : null,
+    timeline: sanitizeTimelineState(obj.timeline),
   };
 }

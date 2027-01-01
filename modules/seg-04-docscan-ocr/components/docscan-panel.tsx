@@ -3,6 +3,8 @@
 import * as React from "react"
 import { BookmarkPlus, Camera, Clipboard, Download, FileSpreadsheet, PanelRightClose, PanelRightOpen, ScanText, Sparkles, Trash2 } from "lucide-react"
 import { VisionWorkbench } from "@/modules/shared-core/components/vision-workbench"
+import { OcrReviewPanel, type OcrReviewSource } from "@/modules/shared-core/components/ocr-review-panel"
+import { pendingReviewCount } from "@/modules/shared-core/lib/ocr-review"
 import { DOCSCAN_OPS } from "@/modules/seg-04-docscan-ocr/lib/ops"
 import { Button } from "@/modules/shared-core/components/ui/button"
 import { Input } from "@/modules/shared-core/components/ui/input"
@@ -20,9 +22,17 @@ interface CellRect {
 }
 
 export function DocScanPanel() {
-  const [snipOpen, setSnipOpen] = React.useState(true)
+  const [rightPanel, setRightPanel] = React.useState<"snip" | "review" | null>("snip")
   const activeId = useStudio((s) => s.activeAssetId)
+  const tray = useStudio((s) => s.tray)
+  const ocrQueue = useStudio((s) => s.ocrQueue)
   const [saving, setSaving] = React.useState(false)
+  const pendingOcr = pendingReviewCount(ocrQueue)
+  const activeAsset = tray.find((item) => item.id === activeId) ?? null
+  const reviewSource: OcrReviewSource | null =
+    activeAsset && activeAsset.kind === "image"
+      ? { kind: "image", assetId: activeAsset.id, assetName: activeAsset.name, blob: activeAsset.blob }
+      : null
 
   const saveToObsidian = async () => {
     const asset = getAsset(activeId)
@@ -67,13 +77,27 @@ export function DocScanPanel() {
         <Button
           type="button"
           size="sm"
-          variant="outline"
-          onClick={() => setSnipOpen((v) => !v)}
+          variant={rightPanel === "review" ? "default" : "outline"}
+          onClick={() => setRightPanel((panel) => (panel === "review" ? null : "review"))}
           className="h-7 shrink-0 gap-1.5 text-[11px]"
-          aria-expanded={snipOpen}
+          aria-pressed={rightPanel === "review"}
+          data-testid="docscan-review-toggle"
+          title="Shared OCR review queue: flag low-confidence lines, correct text, approve, export and index in RAG"
         >
-          {snipOpen ? <PanelRightClose className="size-3.5" /> : <PanelRightOpen className="size-3.5" />}
-          {snipOpen ? "Hide Snip" : "Snip to Spreadsheet"}
+          <ScanText className="size-3.5" />
+          {pendingOcr ? `Review Queue (${pendingOcr})` : "Review Queue"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={rightPanel === "snip" ? "default" : "outline"}
+          onClick={() => setRightPanel((panel) => (panel === "snip" ? null : "snip"))}
+          className="h-7 shrink-0 gap-1.5 text-[11px]"
+          aria-expanded={rightPanel === "snip"}
+          data-testid="docscan-snip-toggle"
+        >
+          {rightPanel === "snip" ? <PanelRightClose className="size-3.5" /> : <PanelRightOpen className="size-3.5" />}
+          {rightPanel === "snip" ? "Hide Snip" : "Snip to Spreadsheet"}
         </Button>
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -85,9 +109,14 @@ export function DocScanPanel() {
             ops={DOCSCAN_OPS}
           />
         </div>
-        {snipOpen ? (
+        {rightPanel === "snip" ? (
           <div className="flex min-h-0 w-[340px] shrink-0 flex-col overflow-hidden border-l border-border">
             <SnipSpreadsheet />
+          </div>
+        ) : null}
+        {rightPanel === "review" ? (
+          <div className="flex min-h-0 w-[380px] shrink-0 flex-col overflow-hidden border-l border-border">
+            <OcrReviewPanel source={reviewSource} />
           </div>
         ) : null}
       </div>

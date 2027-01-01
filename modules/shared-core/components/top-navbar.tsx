@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Activity, Camera, Command, Cpu, FileArchive, FolderOpen, HardDrive, ListChecks, Moon, Save, ScanEye, Search, Sun } from "lucide-react"
+import { Activity, Camera, Command, Cpu, FileArchive, FolderOpen, HardDrive, History, ListChecks, Moon, Save, ScanEye, Search, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/modules/shared-core/components/ui/button"
 import { SEGMENTS, groupSegments } from "@/modules/shared-core/registry/segments"
@@ -97,6 +97,9 @@ export function TopNavbar() {
         </span>
       </button>
 
+      <Button type="button" variant="ghost" size="icon-sm" onClick={() => openDrawer("provenance")} aria-label="Asset provenance" title="Asset provenance: history, lineage, replay and export">
+        <History className="size-4" />
+      </Button>
       <Button type="button" variant="ghost" size="icon-sm" onClick={() => openDrawer("recipes")} aria-label="Recipe macros and batch queue" title="Recipe macros & batch queue">
         <ListChecks className="size-4" />
       </Button>

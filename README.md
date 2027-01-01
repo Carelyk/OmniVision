@@ -25,6 +25,16 @@ OmniVision is a local-first modular monolith for image, glyph, document, PDF and
 - **Exports**: Copy Text, Copy HTML/JSX, Copy ANSI (true-color `38;2;R;G;B` / `48;2;R;G;B` SGR with control-sequence sanitization and trailing reset), Copy as Code (Python `ART = [...]`, TypeScript/JavaScript, Bash `printf` with proper escaping), `.TXT`, `.SVG`, `.PNG`, Save to Obsidian, plus the live code preview. Every format composes all visible layers, per-cell colours, the active glyph mode, and the TUI frame. Plain text keeps characters and layout only; colours, layers, and editable structure require `.omnivision`, SVG, or PNG.
 - **Workspace `.omnivision` v2** stores the PixelGlyph `segmentState` (settings, palette, editor options, document snapshot, history) alongside tray assets, recipes, and undo stacks. v1 files migrate safely to v2 with defaults. IndexedDB autosave restores the last session. Malformed files raise a clear error and leave the active workspace untouched.
 
+## OmniVision v2
+
+- **Provenance:** every asset carries a record (segment, operation, parameters, model/tool version, timestamp, input-output relations). The `Asset provenance` drawer in the top navbar lists tray assets with history, opens per-asset event timelines, can send results to other segments, and re-runs the recorded operation chain as a Recipe. Exports redact local paths and sensitive metadata by default; the user opts in with the explicit toggle.
+- **Comparison Lab:** Tone & Frequency, Features & Seg ship a lab that runs several algorithms and parameter variations on the same asset, shows the variants side by side with parameters, processing time, and metrics (mean delta, PSNR, SSIM where applicable), and sends the selected result to the Asset Tray or saves it as a Recipe.
+- **Animated Glyph Timeline (PixelGlyph):** frame strip with add current frame, duplicate, delete, reorder, per-frame duration (apply to all), preview that matches export, GIF export (pure TypeScript encoder with frame delays), WebM export, and ANSI frame-sequence export with explicit timing headers. Layers and colours are preserved per frame; the timeline persists in the `.omnivision` segment state.
+- **OCR Review Queue (DocScan & OCR, PDF Suite):** Tesseract.js scan flags OCR lines below a confidence threshold, shows the source snippet crop, lets the user correct text, approve or reject, then exports JSON / corrected text and indexes approved documents into the local RAG with page-level source links.
+- **Frame Annotation Timeline (Motion & 3D):** per-frame tracking result with manual box correction, identity relabel, propagation of corrections to later frames, workspace persistence, and export of the annotation project as JSON / CSV.
+- **Local Model & Dependency Manager (Tool Hub):** `/api/tools/catalog` probes 14 tools and models with version, measured file size, runtime requirement, source, license where known, and honest status (`installed`, `installable`, `manual`, `missing`). Python packages on the allowlist install through an explicit confirmation dialog with an async job, stage progress, log tail, timeout, and failure handling. Model checkpoints stay manual; nothing is downloaded silently.
+- **Golden project tests:** `tests/golden.test.ts` runs a synthetic mainline project per segment with deterministic fixtures and asserts structure, dimensions, metadata, and tolerance checks; it does not depend on the user's private media or database.
+
 ## Architecture
 
 ```
@@ -40,7 +50,7 @@ modules/
 workers/            glyph.worker.ts, vision.worker.ts, pdf-doc.worker.ts, kernel.worker.ts
 backend/
   main.py           FastAPI app, routers
-  routers/          vision, domain, pdf, privacy, obsidian, automation, rag, scripts, health
+  routers/          vision, domain, pdf, privacy, obsidian, automation, rag, scripts, tool_manager, tools_hub, health
   rag.py            SQLite FTS5 + hashed-vector retrieval store
   scripts_runner.py sandboxed Python script kernels
   presets.py        headless presets + recipe runners
@@ -83,6 +93,9 @@ Checks: `bun run typecheck`, `bun run lint`, `bun run build`, `bun test`, `pytho
 - **Optional OCR / model engines:** DocScan OCR runs in the browser with Tesseract.js (and the PDF OCR layer uses the Tesseract CLI). PaddleOCR, EasyOCR, TrOCR, and handwriting models are not bundled and are reported as unavailable rather than simulated.
 - **Motion & 3D:** operations that need a trained model, video sequence, multi-view set, DICOM file, or depth data (for example RAFT, SORT/ByteTrack, SfM, NeRF, ArcFace, diffusion) return HTTP 409 with an explicit reason from `/api/domain/ops` and the workbench shows that message. Single-image operations that are implemented (NDVI/NDWI, Hounsfield windowing, optical flow against a shifted copy, stereoscopic disparity, metrology, steganography, codecs, vector quantization, quality metrics, and others) run on the Python backend.
 - **Tool Hub:** the 12 tool probes report real status per machine; optional tools such as MATLAB, PyTorch, Ultralytics, detectron2, and ImageMagick show NOT INSTALLED with an install command when absent.
+- **Model & Dependency Manager:** only Python packages marked `auto` in the catalog allowlist can be installed from the UI (`pip install` into the same interpreter, with explicit confirmation). Model checkpoints (for example RAFT) report `manual` with an honest "not present" status and no download button. Installing requires network access on the user's machine; failures surface as a failed job with the captured log tail.
+- **OCR Review Queue:** thresholds and line boxes come from Tesseract.js only; accuracy depends on image quality. Approved corrections are exported and indexed locally; nothing is uploaded.
+- **Frame Annotation Timeline:** tracking is a blob-based single-image detector, not a trained SORT/ByteTrack model. It tracks what is visible in the frame; multi-frame video tracking needs the optional models that are not bundled.
 - **Backend CORS:** only loopback origins (`127.0.0.1` / `localhost` on any port) are allowed so parallel local preview ports work without opening the API to other hosts.
 
 ## Obsidian setup

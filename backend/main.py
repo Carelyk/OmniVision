@@ -28,6 +28,7 @@ from routers import (  # noqa: E402
     rag,
     scripts,
     table_ops,
+    tool_manager,
     tools_hub,
     vision_heavy,
 )
@@ -54,6 +55,7 @@ app.include_router(vision_heavy.router)
 app.include_router(pdf_ops.router)
 app.include_router(domain_3d.router)
 app.include_router(tools_hub.router)
+app.include_router(tool_manager.router)
 app.include_router(table_ops.router)
 app.include_router(domain_ops.router)
 app.include_router(obsidian.router)

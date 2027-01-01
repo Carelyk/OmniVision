@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Eraser, FileImage, FileText, FileVideo, Layers, Trash2, X } from "lucide-react"
+import { Eraser, FileImage, FileText, FileVideo, History, Layers, Trash2, X } from "lucide-react"
 import { Button } from "@/modules/shared-core/components/ui/button"
-import { addAsset, clearTray, getAsset, setActiveAsset, showToast, useStudio } from "@/modules/shared-core/state/studio-store"
+import { addAsset, clearTray, getAsset, openProvenance, setActiveAsset, showToast, useStudio } from "@/modules/shared-core/state/studio-store"
 import { stripMetadata } from "@/modules/shared-core/lib/privacy-bridge"
 import { cn } from "@/modules/shared-core/lib/utils"
 
@@ -41,6 +41,13 @@ export function AssetTray() {
         blob: result.blob,
         source: activeAsset.source,
         meta: { scrubbed: true, removed: result.removed },
+        provenance: {
+          op: "strip-metadata",
+          label: "Strip metadata",
+          params: { removed: result.removed },
+          inputs: [activeAsset.id],
+          inputNames: [activeAsset.name],
+        },
       })
       showToast(`Stripped ${result.removed.length} metadata field(s). Clean copy pinned to the tray.`)
     } finally {
@@ -98,13 +105,25 @@ export function AssetTray() {
                 )}
                 title={asset.name}
               >
-                <div className="flex h-16 w-full items-center justify-center overflow-hidden rounded-md bg-background">
+                <div className="relative flex h-16 w-full items-center justify-center overflow-hidden rounded-md bg-background">
                   {asset.kind === "image" && asset.thumbUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={asset.thumbUrl} alt={asset.name} className="h-full w-full object-contain" />
                   ) : (
                     <KindIcon kind={asset.kind} />
                   )}
+                  <button
+                    type="button"
+                    aria-label={`Open provenance for ${asset.name}`}
+                    title="Asset provenance history"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      openProvenance(asset.id)
+                    }}
+                    className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-md border border-border bg-card/90 text-muted-foreground shadow-xs hover:text-foreground"
+                  >
+                    <History className="size-3" />
+                  </button>
                 </div>
                 <div className="truncate text-[10px] font-medium">{asset.name}</div>
                 <div className="flex items-center justify-between text-[9px] uppercase text-muted-foreground">

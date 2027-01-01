@@ -1,5 +1,8 @@
 import { get, set } from "idb-keyval"
 import type { Recipe, SegmentId } from "@/modules/shared-core/lib/types"
+import type { ProvenanceRecord } from "@/modules/shared-core/lib/provenance"
+import type { OcrReviewItem } from "@/modules/shared-core/lib/ocr-review"
+import type { FrameAnnotationProject } from "@/modules/shared-core/lib/frame-annotations"
 
 export interface WorkspaceAssetRecord {
   id: string
@@ -25,8 +28,14 @@ export interface WorkspaceSnapshot {
   undoDepth: number
   redoDepth: number
   undoStacks?: { past: unknown[]; present: unknown | null; future: unknown[] }
-  /** Segment-specific editor state (PixelGlyph stores settings, layers and colors here). */
+  /** Segment-specific editor state (PixelGlyph stores settings, layers, colors and timeline here). */
   segmentState?: unknown
+  /** Per-asset provenance lineage (OmniVision v2). */
+  provenance?: ProvenanceRecord[]
+  /** Shared OCR review queue used by DocScan and PDF Suite (OmniVision v2). */
+  ocrQueue?: OcrReviewItem[]
+  /** Frame annotation / tracking corrections for Motion & 3D (OmniVision v2). */
+  annotationProject?: FrameAnnotationProject | null
   /** Set when the snapshot was produced by migrating an older workspace file. */
   migratedFrom?: 1
 }
@@ -81,6 +90,9 @@ export async function serializeWorkspaceWithAssets(
     redoDepth: number
     undoStacks?: { past: unknown[]; present: unknown | null; future: unknown[] }
     segmentState?: unknown
+    provenance?: ProvenanceRecord[]
+    ocrQueue?: OcrReviewItem[]
+    annotationProject?: FrameAnnotationProject | null
     assets: Array<{ id: string; name: string; kind: string; mime: string; blob: Blob; source: string; width?: number; height?: number; pages?: number; text?: string }>
   },
 ): Promise<WorkspaceSnapshot> {
@@ -116,6 +128,9 @@ export async function serializeWorkspaceWithAssets(
     redoDepth: base.redoDepth,
     undoStacks: base.undoStacks,
     segmentState: base.segmentState ?? undefined,
+    provenance: base.provenance ?? undefined,
+    ocrQueue: base.ocrQueue ?? undefined,
+    annotationProject: base.annotationProject ?? undefined,
   }
 }
 

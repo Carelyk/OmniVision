@@ -5,6 +5,7 @@ import { TopNavbar } from "@/modules/shared-core/components/top-navbar"
 import { CommandPalette } from "@/modules/shared-core/components/command-palette"
 import { AssetTray } from "@/modules/shared-core/components/asset-tray"
 import { StudioDrawer } from "@/modules/shared-core/components/studio-drawer"
+import { ProvenanceDrawer } from "@/modules/shared-core/components/provenance-drawer"
 import { CodeExporterHost } from "@/modules/shared-core/components/code-exporter"
 import { LiveCapturePanel } from "@/modules/shared-core/components/live-capture-panel"
 import { PerfHud } from "@/modules/shared-core/components/perf-hud"
@@ -123,6 +124,7 @@ export function AppShell() {
       </div>
       <CommandPalette />
       <StudioDrawer />
+      <ProvenanceDrawer />
       <CodeExporterHost />
       <LiveCapturePanel />
       <PerfHud />

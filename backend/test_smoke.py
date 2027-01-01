@@ -123,6 +123,55 @@ def test_domain_optional_model_honest() -> None:
     assert "RAFT" in detail and ("not bundled" in detail or "requires" in detail), f"unclear 409 detail: {detail}"
 
 
+def test_tool_catalog() -> None:
+    status, body = _get("/api/tools/catalog")
+    assert status == 200, f"/api/tools/catalog returned {status}"
+    data = json.loads(body)
+    assert data.get("ok") is True
+    tools = data.get("tools") or []
+    assert len(tools) >= 8, f"catalog too small: {len(tools)} entries"
+    by_id = {tool["id"]: tool for tool in tools}
+    assert "opencv-python" in by_id and "pytorch" in by_id and "model-raft" in by_id
+    for tool in tools:
+        for key in ("id", "name", "kind", "installed", "status", "runtime", "device", "source", "license", "install"):
+            assert key in tool, f"catalog entry missing {key}: {tool}"
+    assert data.get("total") == len(tools)
+    assert by_id["model-raft"]["installed"] is False
+    assert by_id["model-raft"]["status"] == "manual"
+    assert by_id["model-raft"]["install"]["auto"] is False
+    assert by_id["pytorch"]["status"] in ("installed", "not_installed")
+    installed = [tool for tool in tools if tool["installed"]]
+    assert all(tool["version"] for tool in installed), "installed tools must report a real version"
+
+
+def test_tool_install_validation() -> None:
+    status, body = _post_json("/api/tools/install", {"id": "does-not-exist", "confirm": True})
+    assert status == 404, f"unknown tool should be 404, got {status}: {body[:200]!r}"
+    status, body = _post_json("/api/tools/install", {"id": "pytorch", "confirm": False})
+    assert status in (400, 409), f"unconfirmed install should be rejected, got {status}: {body[:200]!r}"
+    status, body = _post_json("/api/tools/install", {"id": "model-raft", "confirm": True})
+    assert status == 400, f"manual model install should be 400, got {status}: {body[:200]!r}"
+    detail = str(json.loads(body).get("detail", ""))
+    assert "cannot be installed automatically" in detail, f"unclear manual install detail: {detail}"
+    try:
+        _get("/api/tools/install/unknown-job-id")
+        raise AssertionError("unknown job should be 404 but returned 200")
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 404, f"unknown job should be 404, got {exc.code}"
+
+
+def test_rag_index_note() -> None:
+    title = "OmniVision smoke note"
+    markdown = "# Smoke note\n\nSynthetic smoke-test sentence about local OCR review queues and provenance lineage."
+    payload = {"title": title, "markdown": markdown, "path": "smoke/test-note.md"}
+    status, body = _post_json("/api/rag/index/note", payload)
+    assert status == 200, f"/api/rag/index/note returned {status}: {body[:200]!r}"
+    data = json.loads(body)
+    assert data.get("ok") is True, f"rag index not ok: {data}"
+    chunks = data.get("chunks_added") or data.get("chunksAdded") or data.get("chunks")
+    assert isinstance(chunks, int) and chunks >= 1, f"expected chunks added, got {data}"
+
+
 def io_bytes(body: bytes):
     import io
 
@@ -130,7 +179,17 @@ def io_bytes(body: bytes):
 
 
 def main() -> int:
-    tests = [test_health, test_to_pdfa, test_rag_stats, test_run_recipe, test_domain_real_op, test_domain_optional_model_honest]
+    tests = [
+        test_health,
+        test_to_pdfa,
+        test_rag_stats,
+        test_run_recipe,
+        test_domain_real_op,
+        test_domain_optional_model_honest,
+        test_tool_catalog,
+        test_tool_install_validation,
+        test_rag_index_note,
+    ]
     failures = 0
     for test in tests:
         try:

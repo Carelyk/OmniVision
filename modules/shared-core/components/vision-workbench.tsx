@@ -1,10 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { ArrowRight, Camera, Code2, Download, ImageUp, Play, Pin, Radio, RotateCcw, Save, Send } from "lucide-react"
+import { ArrowRight, Camera, Code2, Columns3, Download, ImageUp, Play, Pin, Radio, RotateCcw, Save, Send } from "lucide-react"
 import { Button } from "@/modules/shared-core/components/ui/button"
 import { Input } from "@/modules/shared-core/components/ui/input"
 import { CodeExporterHost } from "@/modules/shared-core/components/code-exporter"
+import { ComparisonLab } from "@/modules/shared-core/components/comparison-lab"
 import { addAsset, getAsset, openCodeExport, openLive, sendToSegment, showToast, saveRecipe, useStudio } from "@/modules/shared-core/state/studio-store"
 import { applyVisionOp } from "@/modules/shared-core/lib/vision-ops"
 import { runVisionWorker } from "@/modules/shared-core/lib/vision-worker-bridge"
@@ -77,9 +78,18 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
   const [probe, setProbe] = React.useState<{ x: number; y: number; rgba: number[]; hex: string; lab: string; hu: number; matrix: number[] } | null>(null)
   const [serverNote, setServerNote] = React.useState<string | null>(null)
   const [srcName, setSrcName] = React.useState("upload.png")
+  const [sourceAssetId, setSourceAssetId] = React.useState<string | null>(null)
+  const [viewMode, setViewMode] = React.useState<"workbench" | "comparison">("workbench")
+  const [lastApplied, setLastApplied] = React.useState<{
+    op: string
+    label: string
+    params: Record<string, unknown>
+    modelVersion?: string
+  } | null>(null)
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
   const fileRef = React.useRef<HTMLInputElement | null>(null)
 
+  const canCompare = segment === "seg-02-tone-frequency" || segment === "seg-03-features-seg"
   const currentOp = React.useMemo(() => ops.find((o) => o.op === opId) ?? ops[0], [ops, opId])
 
   React.useEffect(() => {
@@ -100,6 +110,8 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
           data: new Uint8ClampedArray(img.data),
         })
         setSrcName(asset.name)
+        setSourceAssetId(asset.id)
+        setLastApplied(null)
         setSteps([])
         setNote(null)
       })
@@ -125,7 +137,9 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
       setSrcName(file.name)
       setSteps([])
       setNote(null)
-      addAsset({ name: file.name, kind: "image", mime: file.type || "image/png", blob: file, width: img.width, height: img.height, source: segment })
+      setLastApplied(null)
+      const asset = addAsset({ name: file.name, kind: "image", mime: file.type || "image/png", blob: file, width: img.width, height: img.height, source: segment })
+      setSourceAssetId(asset.id)
     } catch {
       showToast("Could not decode that file as an image.")
     }
@@ -199,6 +213,14 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
       reportLatency(performance.now() - startedAt, usedServer)
       setResult(next as { width: number; height: number; data: Uint8ClampedArray })
       setNote(noteText)
+      if (!noteText?.startsWith("No client engine")) {
+        setLastApplied({
+          op,
+          label: currentOp.label,
+          params: { ...used },
+          modelVersion: usedServer ? "local-python-engine" : "client-vision-worker",
+        })
+      }
       if (!extra && !noteText?.startsWith("No client engine")) {
         setSteps((prev) => [
           ...prev,
@@ -238,6 +260,12 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
     }
     setResult(current)
     setNote(lastNote)
+    setLastApplied({
+      op: "pipeline",
+      label: `Pipeline (${steps.filter((s) => s.enabled).length} steps)`,
+      params: { steps: steps.filter((s) => s.enabled).map((s) => ({ op: s.op, params: s.params })) },
+      modelVersion: "client-vision-worker",
+    })
     setBusy(false)
   }, [original, steps])
 
@@ -305,8 +333,25 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
   const pushToTray = async () => {
     if (!result) return
     const blob = await imageDataToBlob(result)
-    addAsset({ name: pngName(currentOp?.op ?? "result"), kind: "image", mime: "image/png", blob, width: result.width, height: result.height, source: segment })
-    showToast("Pinned to Universal Asset Tray.")
+    const details = lastApplied ?? { op: currentOp?.op ?? "copy", label: currentOp?.label ?? "Pinned result", params: { ...params } }
+    addAsset({
+      name: pngName(lastApplied?.op ?? currentOp?.op ?? "result"),
+      kind: "image",
+      mime: "image/png",
+      blob,
+      width: result.width,
+      height: result.height,
+      source: segment,
+      provenance: {
+        op: details.op,
+        label: details.label,
+        params: details.params,
+        inputs: sourceAssetId ? [sourceAssetId] : [],
+        inputNames: [srcName],
+        modelVersion: details.modelVersion,
+      },
+    })
+    showToast("Pinned to Universal Asset Tray with provenance.")
   }
 
   const download = async () => {
@@ -378,6 +423,34 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
           <div className="truncate text-[10px] text-muted-foreground">{subtitle}</div>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {canCompare ? (
+            <nav className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5" aria-label="Studio view">
+              <button
+                type="button"
+                aria-pressed={viewMode === "workbench"}
+                onClick={() => setViewMode("workbench")}
+                className={cn(
+                  "rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                  viewMode === "workbench" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Workbench
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "comparison"}
+                onClick={() => setViewMode("comparison")}
+                data-testid="comparison-lab-tab"
+                className={cn(
+                  "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                  viewMode === "comparison" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Columns3 className="size-3" />
+                Comparison Lab
+              </button>
+            </nav>
+          ) : null}
           {segment === "seg-05-motion-3d-domain" ? (
             <Button type="button" size="sm" variant="outline" onClick={() => openLive(true)} className="h-7 gap-1 text-[11px]" title="Webcam or screen capture routed to live optical flow tracking">
               <Radio className="size-3" />
@@ -393,6 +466,11 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
         </div>
       </div>
 
+      {canCompare && viewMode === "comparison" ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ComparisonLab segment={segment} original={original} srcName={srcName} sourceAssetId={sourceAssetId} />
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-card p-3">
           <div>
@@ -647,6 +725,7 @@ export function VisionWorkbench({ segment, title, subtitle, ops, suggested = [] 
           </div>
         </section>
       </div>
+      )}
 
       <CodeExporterHost />
     </div>

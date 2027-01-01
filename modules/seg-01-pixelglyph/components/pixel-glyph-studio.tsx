@@ -37,9 +37,11 @@ import { CropDialog, type CropRect } from "./crop-dialog"
 import { EditPanel } from "./edit-panel"
 import { FiltersPanel } from "./filters-panel"
 import { GlyphPanel } from "./glyph-panel"
+import { GlyphTimeline } from "./glyph-timeline"
 import { SourcePanel } from "./source-panel"
 import { useAccent, useI18n } from "./studio-context"
 import { Workspace } from "./workspace"
+import { emptyTimeline, type GlyphTimelineState } from "@/modules/seg-01-pixelglyph/lib/timeline"
 import { formatMessage } from "@/modules/seg-01-pixelglyph/lib/i18n"
 import {
   buildAnsiText,
@@ -212,6 +214,7 @@ export function PixelGlyphStudio() {
   const [toast, setToast] = React.useState<string | null>(null)
   const [baseDoc, setBaseDoc] = React.useState<GlyphDocument | null>(null)
   const [pendingBase, setPendingBase] = React.useState<PendingBase | null>(null)
+  const [timeline, setTimeline] = React.useState<GlyphTimelineState>(() => emptyTimeline())
 
   const { state: history, dispatch } = useGlyphHistory()
   const historyRef = React.useRef(history)
@@ -549,6 +552,7 @@ export function PixelGlyphStudio() {
         mirrorX,
         mirrorY,
         snapshot: historyRef.current.present,
+        timeline,
       }
       updateSegmentState(stateToPersist)
     }, 200)
@@ -571,6 +575,7 @@ export function PixelGlyphStudio() {
     mirrorX,
     mirrorY,
     history.present,
+    timeline,
   ])
 
   // Hydrate from a loaded workspace snapshot (`.omnivision` v2 or migrated v1).
@@ -595,6 +600,7 @@ export function PixelGlyphStudio() {
       setRulers(restored.rulers)
       setMirrorX(restored.mirrorX)
       setMirrorY(restored.mirrorY)
+      setTimeline(restored.timeline ?? emptyTimeline())
       setTextCursor(null)
       setPendingBase(null)
       setRawResult(null)
@@ -1299,7 +1305,8 @@ export function PixelGlyphStudio() {
             </Tabs>
           </aside>
 
-          <div className="relative flex min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 min-w-0 flex-1">
             <Workspace
               doc={doc}
               composed={composed}
@@ -1352,6 +1359,22 @@ export function PixelGlyphStudio() {
                 </Button>
               </div>
             ) : null}
+            </div>
+            <GlyphTimeline
+              timeline={timeline}
+              onChange={setTimeline}
+              currentDoc={doc}
+              mode={settings.glyph.mode}
+              background={background}
+              foreground={foreground}
+              fontFamily={fontFamily}
+              onOpenFrame={(nextDoc) => {
+                commitDoc(nextDoc, null)
+                setTextCursor(null)
+                setFitToken((token) => token + 1)
+              }}
+              notify={notify}
+            />
           </div>
         </div>
 

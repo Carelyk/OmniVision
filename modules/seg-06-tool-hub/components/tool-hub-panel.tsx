@@ -8,6 +8,7 @@ import { computePost, getBackendHealth } from "@/modules/shared-core/lib/compute
 import { useStudio, showToast } from "@/modules/shared-core/state/studio-store"
 import { SegmentBadge } from "@/modules/shared-core/components/segment-icon"
 import { ScriptEditor } from "@/modules/seg-06-tool-hub/components/script-editor"
+import { ModelManager } from "@/modules/seg-06-tool-hub/components/model-manager"
 import { cn } from "@/modules/shared-core/lib/utils"
 
 interface ToolRow {
@@ -123,6 +124,10 @@ export function ToolHubPanel() {
             {error}. Start the compute engine with <code className="font-mono">python backend/main.py</code> from the repository root.
           </div>
         ) : null}
+
+        <div className="mb-4">
+          <ModelManager />
+        </div>
 
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {tools.map((tool) => (

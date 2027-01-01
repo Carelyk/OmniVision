@@ -4,12 +4,23 @@ declare module "bun:test" {
   interface Matchers<T> {
     toBe(expected: T): void;
     toEqual(expected: unknown): void;
+    toStrictEqual(expected: unknown): void;
     toContain(expected: unknown): void;
+    toMatch(expected: string | RegExp): void;
     toThrow(expected?: string | RegExp): void;
     toBeNull(): void;
     toBeUndefined(): void;
-    toBeGreaterThan(expected: number): void;
+    toBeDefined(): void;
     toBeTruthy(): void;
+    toBeFalsy(): void;
+    toBeGreaterThan(expected: number): void;
+    toBeGreaterThanOrEqual(expected: number): void;
+    toBeLessThan(expected: number): void;
+    toBeLessThanOrEqual(expected: number): void;
+    toBeCloseTo(expected: number, digits?: number): void;
+    toHaveLength(expected: number): void;
+    toMatchObject(expected: unknown): void;
+    toHaveProperty(property: string, value?: unknown): void;
     not: Matchers<T>;
   }
   export function describe(label: string, fn: () => void): void;

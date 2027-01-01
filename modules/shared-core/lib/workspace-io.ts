@@ -8,10 +8,13 @@ import {
   replaceWorkspace,
   restoreHistoryStacks,
   restoreSegmentState,
+  setStudioState,
   showToast,
   useStudio,
 } from "@/modules/shared-core/state/studio-store"
 import type { PipelineAsset } from "@/modules/shared-core/lib/types"
+import { sanitizeOcrReview } from "@/modules/shared-core/lib/ocr-review"
+import { sanitizeAnnotationProject } from "@/modules/shared-core/lib/frame-annotations"
 import {
   clearAutosave,
   decodeAssetRecord,
@@ -34,6 +37,9 @@ export async function buildSnapshot(): Promise<WorkspaceSnapshot> {
     redoDepth: stacks?.future.length ?? state.redoDepth,
     undoStacks: stacks ?? undefined,
     segmentState: state.segmentState ?? undefined,
+    provenance: state.provenance,
+    ocrQueue: state.ocrQueue,
+    annotationProject: state.annotationProject,
     assets: state.tray.map((asset) => ({
       id: asset.id,
       name: asset.name,
@@ -49,7 +55,24 @@ export async function buildSnapshot(): Promise<WorkspaceSnapshot> {
   })
 }
 
+const WORKSPACE_SOURCES = new Set<string>([
+  "external",
+  "seg-01-pixelglyph",
+  "seg-02-tone-frequency",
+  "seg-03-features-seg",
+  "seg-04-docscan-ocr",
+  "seg-05-motion-3d-domain",
+  "seg-06-tool-hub",
+  "seg-07-pdf-suite",
+])
+
 export function applySnapshot(snapshot: WorkspaceSnapshot): number {
+  const provenance = snapshot.provenance ?? []
+  const createdAtByAsset = new Map<string, number>()
+  for (const record of provenance) {
+    const previous = createdAtByAsset.get(record.assetId)
+    if (previous === undefined || record.createdAt < previous) createdAtByAsset.set(record.assetId, record.createdAt)
+  }
   const assets: PipelineAsset[] = snapshot.assets.map((record) => {
     const blob = decodeAssetRecord(record)
     return {
@@ -63,8 +86,8 @@ export function applySnapshot(snapshot: WorkspaceSnapshot): number {
       pages: record.pages,
       text: record.text,
       thumbUrl: URL.createObjectURL(blob),
-      source: "external",
-      createdAt: Date.now(),
+      source: WORKSPACE_SOURCES.has(record.source) ? (record.source as PipelineAsset["source"]) : "external",
+      createdAt: createdAtByAsset.get(record.id) ?? Date.now(),
     }
   })
   replaceWorkspace({
@@ -72,6 +95,11 @@ export function applySnapshot(snapshot: WorkspaceSnapshot): number {
     activeAssetId: snapshot.activeAssetId,
     assets,
     recipes: snapshot.recipes,
+    provenance,
+  })
+  setStudioState({
+    ocrQueue: sanitizeOcrReview(snapshot.ocrQueue),
+    annotationProject: sanitizeAnnotationProject(snapshot.annotationProject ?? null),
   })
   if (snapshot.undoStacks) {
     restoreHistoryStacks(snapshot.undoStacks)
@@ -143,7 +171,8 @@ export function useWorkspacePersistence() {
 
 export async function resetWorkspace() {
   await clearAutosave()
-  replaceWorkspace({ segment: "seg-01-pixelglyph", activeAssetId: null, assets: [], recipes: [] })
+  replaceWorkspace({ segment: "seg-01-pixelglyph", activeAssetId: null, assets: [], recipes: [], provenance: [] })
+  setStudioState({ ocrQueue: [], annotationProject: null })
   restoreSegmentState(null)
   showToast("Workspace cleared and autosave reset.")
 }

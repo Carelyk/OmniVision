@@ -2,8 +2,25 @@
 
 import * as React from "react"
 import type { AssetKind, PipelineAsset, Recipe, RecipeStep, SegmentId } from "@/modules/shared-core/lib/types"
+import {
+  createProvenanceRecord,
+  sanitizeProvenanceList,
+  type ProvenanceRecord,
+} from "@/modules/shared-core/lib/provenance"
+import type { OcrReviewItem } from "@/modules/shared-core/lib/ocr-review"
+import type { FrameAnnotationProject } from "@/modules/shared-core/lib/frame-annotations"
 
 const MAX_TRAY = 16
+const MAX_PROVENANCE = 600
+
+export interface AddAssetProvenance {
+  op: string
+  label?: string
+  params?: Record<string, unknown>
+  inputs?: string[]
+  inputNames?: string[]
+  modelVersion?: string
+}
 
 export interface StudioState {
   segment: SegmentId
@@ -12,7 +29,11 @@ export interface StudioState {
   recipes: Recipe[]
   toast: string | null
   paletteOpen: boolean
-  drawer: "recipes" | "pack" | "vault" | null
+  drawer: "recipes" | "pack" | "vault" | "provenance" | null
+  provenance: ProvenanceRecord[]
+  provenanceAssetId: string | null
+  ocrQueue: OcrReviewItem[]
+  annotationProject: FrameAnnotationProject | null
   codeExport: { segment: SegmentId; ops: RecipeStep[] } | null
   incoming: { segment: SegmentId; assetId: string; nonce: number } | null
   liveOpen: boolean
@@ -41,6 +62,10 @@ let state: StudioState = {
   toast: null,
   paletteOpen: false,
   drawer: null,
+  provenance: [],
+  provenanceAssetId: null,
+  ocrQueue: [],
+  annotationProject: null,
   codeExport: null,
   incoming: null,
   liveOpen: false,
@@ -118,6 +143,7 @@ export function replaceWorkspace(input: {
   activeAssetId: string | null
   assets: PipelineAsset[]
   recipes: Recipe[]
+  provenance?: ProvenanceRecord[]
 }) {
   for (const asset of state.tray) {
     if (asset.thumbUrl) URL.revokeObjectURL(asset.thumbUrl)
@@ -128,6 +154,8 @@ export function replaceWorkspace(input: {
     activeAssetId: input.activeAssetId,
     tray: input.assets.slice(0, MAX_TRAY),
     recipes: input.recipes,
+    provenance: sanitizeProvenanceList(input.provenance ?? []).slice(-MAX_PROVENANCE),
+    provenanceAssetId: input.activeAssetId,
   }
   emit()
 }
@@ -186,18 +214,96 @@ export function addAsset(input: {
   rows?: string[][]
   source: SegmentId | "external"
   meta?: Record<string, unknown>
+  /** Provenance of the operation that produced this asset; `false` skips recording. */
+  provenance?: AddAssetProvenance | false
+  /** When `false` the new asset joins the tray without becoming the active asset. */
+  activate?: boolean
 }): PipelineAsset {
   const thumbUrl = URL.createObjectURL(input.blob)
+  const { provenance, activate, ...rest } = input
   const asset: PipelineAsset = {
     id: createId("asset"),
     createdAt: Date.now(),
     thumbUrl,
-    ...input,
+    ...rest,
   }
   const tray = [asset, ...state.tray].slice(0, MAX_TRAY)
-  state = { ...state, tray, activeAssetId: asset.id }
+  let provenanceList = state.provenance
+  if (provenance !== false) {
+    const details: AddAssetProvenance = provenance ?? { op: "import", label: "Imported asset" }
+    const record = createProvenanceRecord({
+      assetId: asset.id,
+      assetName: asset.name,
+      segment: asset.source,
+      op: details.op,
+      label: details.label,
+      params: details.params,
+      inputs: details.inputs ?? [],
+      inputNames: details.inputNames ?? [],
+      modelVersion: details.modelVersion,
+      createdAt: asset.createdAt,
+    })
+    provenanceList = [...state.provenance, record].slice(-MAX_PROVENANCE)
+  }
+  const focusNew = activate !== false
+  state = {
+    ...state,
+    tray,
+    activeAssetId: focusNew ? asset.id : state.activeAssetId,
+    provenance: provenanceList,
+    provenanceAssetId: focusNew ? asset.id : state.provenanceAssetId,
+  }
   emit()
   return asset
+}
+
+export function recordProvenance(assetId: string, input: Omit<AddAssetProvenance, "inputs"> & { inputs?: string[] }): ProvenanceRecord | null {
+  const asset = getAsset(assetId)
+  if (!asset) return null
+  const record = createProvenanceRecord({
+    assetId: asset.id,
+    assetName: asset.name,
+    segment: asset.source,
+    op: input.op,
+    label: input.label,
+    params: input.params,
+    inputs: input.inputs ?? [],
+    inputNames: input.inputNames ?? [],
+    modelVersion: input.modelVersion,
+  })
+  state = { ...state, provenance: [...state.provenance, record].slice(-MAX_PROVENANCE) }
+  emit()
+  return record
+}
+
+export function provenanceForAsset(assetId: string | null): ProvenanceRecord[] {
+  if (!assetId) return []
+  return state.provenance.filter((record) => record.assetId === assetId)
+}
+
+export function setProvenanceAsset(assetId: string | null) {
+  state = { ...state, provenanceAssetId: assetId }
+  emit()
+}
+
+export function openProvenance(assetId?: string | null) {
+  state = {
+    ...state,
+    provenanceAssetId: assetId ?? state.provenanceAssetId ?? state.activeAssetId,
+    drawer: "provenance",
+  }
+  emit()
+}
+
+export function setOcrQueue(updater: OcrReviewItem[] | ((prev: OcrReviewItem[]) => OcrReviewItem[])) {
+  const next = typeof updater === "function" ? updater(state.ocrQueue) : updater
+  state = { ...state, ocrQueue: next, workspaceRevision: state.workspaceRevision + 1 }
+  emit()
+}
+
+export function setAnnotationProject(project: FrameAnnotationProject | null) {
+  state = { ...state, annotationProject: project, workspaceRevision: state.workspaceRevision + 1 }
+  emit()
 }
 
 export function getAsset(id: string | null): PipelineAsset | null {

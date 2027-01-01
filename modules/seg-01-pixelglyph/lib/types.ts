@@ -1,3 +1,5 @@
+import type { GlyphTimelineState } from "./timeline";
+
 export type Locale = "en" | "id";
 export type Accent = "violet" | "amber" | "rose";
 export type FontOption = "system" | "jetbrains" | "fira" | "ibm" | "courier";
@@ -229,4 +231,6 @@ export interface PixelGlyphWorkspaceState {
   mirrorX: boolean;
   mirrorY: boolean;
   snapshot: GlyphSnapshot | null;
+  /** Animated Glyph Timeline frames (OmniVision v2). */
+  timeline: GlyphTimelineState;
 }

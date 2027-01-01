@@ -144,3 +144,14 @@
   - Tool Hub 12-tool probe verified through `/health` and `/api/tools/inspect`; optional tools report NOT INSTALLED with install commands.
   - Known unverified/limited areas recorded honestly: several segment 03 catalog topics (for example LSD, SIFT/SURF/ORB/BRISK/AKAZE/BRIEF/FREAK descriptors, Tamura, chain code, shape context) are indexed in the command palette as topics but do not have client handlers or installed model backends; Segment 05 model-dependent operations are unavailable until models are installed; PDF/A fallback is not conformance-validated.
 - [x] [DONE] 11.9 Verification gate: `bun test` 97 pass / 0 fail across 7 files; `bun run typecheck` exit 0; `bun run lint` 0 errors 0 warnings; `bun run build` exit 0; `python -m compileall -q backend` exit 0; `python backend/test_smoke.py` 6/6 passed with backend live on 127.0.0.1:23005.
+
+## Phase 12: OmniVision v2
+
+- [x] [DONE] 12.1 Provenance records + drawer + Recipe re-run + redacted export: `modules/shared-core/lib/provenance.ts`, `components/provenance-drawer.tsx`, store integration, `tests/provenance.test.ts`.
+- [x] [DONE] 12.2 Comparison Lab (seg-02, seg-03): `lib/comparison.ts` + `components/comparison-lab.tsx` with per-candidate params, processing time, metrics, send to tray, save as Recipe; `tests/comparison.test.ts`.
+- [x] [DONE] 12.3 Animated Glyph Timeline (seg-01): `lib/timeline.ts` + `components/glyph-timeline.tsx`; add/duplicate/delete/reorder, per-frame duration, GIF/WebM/ANSI export with timing; `tests/timeline.test.ts`.
+- [x] [DONE] 12.4 OCR Review Queue (seg-04, seg-07): Tesseract.js scan below threshold, source snippet, correct/approve/reject, JSON/text export, local RAG indexing with page links; `tests/ocr-review.test.ts`.
+- [x] [DONE] 12.5 Frame Annotation Timeline (seg-05): manual box + relabel + propagation + JSON/CSV export; `tests/frame-annotations.test.ts`.
+- [x] [DONE] 12.6 Local Model & Dependency Manager (Tool Hub): `backend/routers/tool_manager.py` catalog + async pip install job, `components/model-manager.tsx`, `lib/tool-catalog.ts`; `tests/tool-catalog.test.ts`.
+- [x] [DONE] 12.7 Golden project tests: `tests/golden.test.ts` covers one deterministic mainline project per segment.
+- [x] [DONE] 12.8 Verification gate: bun test 163 pass / 0 fail across 14 files; typecheck exit 0; lint 0 errors 0 warnings; next build OK; python compileall exit 0; `backend/test_smoke.py` 9/9 passed on live backend 23005; Playwright headless on production build 23008: v2 flow 44/44 and workspace persistence 16/16, zero console errors.

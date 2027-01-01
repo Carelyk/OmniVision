@@ -145,6 +145,8 @@ export interface GifFrame {
 
 export interface GifOptions {
   delayMs?: number
+  /** Optional per-frame delays in milliseconds (GIF stores centiseconds, minimum 20 ms). */
+  delaysMs?: number[]
   loop?: boolean
 }
 
@@ -152,7 +154,11 @@ export function encodeGif(frames: GifFrame[], options: GifOptions = {}): Uint8Ar
   if (frames.length === 0) throw new Error("encodeGif requires at least one frame")
   const width = frames[0].width
   const height = frames[0].height
-  const delay = Math.max(2, Math.round((options.delayMs ?? 100) / 10))
+  const delayFor = (index: number): number => {
+    const raw = options.delaysMs?.[index]
+    const ms = typeof raw === "number" && Number.isFinite(raw) ? raw : (options.delayMs ?? 100)
+    return Math.max(2, Math.round(ms / 10))
+  }
   const out = new ByteStream()
 
   out.pushAscii("GIF89a")
@@ -174,12 +180,13 @@ export function encodeGif(frames: GifFrame[], options: GifOptions = {}): Uint8Ar
     out.push(0)
   }
 
-  for (const frame of frames) {
+  for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
+    const frame = frames[frameIndex]
     out.push(0x21)
     out.push(0xf9)
     out.push(0x04)
     out.push(0x04)
-    out.pushShort(delay)
+    out.pushShort(delayFor(frameIndex))
     out.push(0)
     out.push(0)
 
