@@ -1379,7 +1379,7 @@ export function PixelGlyphStudio() {
         </div>
 
         <Dialog open={exportOpen} onOpenChange={setExportOpen}>
-          <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
+          <DialogContent className="max-h-[88vh] grid-cols-1 overflow-x-hidden overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle>{t.exportTitle}</DialogTitle>
               <DialogDescription>{t.exportHint}</DialogDescription>
@@ -1468,7 +1468,7 @@ export function PixelGlyphStudio() {
                 <p className="text-[11px] text-muted-foreground">{t.codeDialogHint}</p>
                 <pre
                   aria-label={t.exportLivePreview}
-                  className="max-h-40 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed text-foreground whitespace-pre"
+                  className="max-h-40 w-full min-w-0 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed text-foreground whitespace-pre"
                 >
                   {codeSnippet}
                 </pre>
