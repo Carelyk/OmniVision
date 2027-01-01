@@ -9,7 +9,7 @@ import type {
   WorkerRequest,
   WorkerResponse,
 } from "../modules/seg-01-pixelglyph/lib/types";
-import { cellAspect, GLYPH_RAMPS, normalizeCustomRamp, subPixelGrid } from "../modules/seg-01-pixelglyph/lib/presets";
+import { cellAspect, resolveGlyphRamp, subPixelGrid } from "../modules/seg-01-pixelglyph/lib/presets";
 import {
   blocksGridFromBits,
   blocksManualChar,
@@ -692,11 +692,7 @@ function renderAscii(
   opaque: Uint8Array,
   id: number,
 ): ProcessResult {
-  const rampMode = glyph.mode === "letters" || glyph.mode === "numbers" || glyph.mode === "symbols" ? glyph.mode : "symbols";
-  const rampRaw = glyph.mode === "symbols" && glyph.customRamp
-    ? normalizeCustomRamp(glyph.customRamp)
-    : GLYPH_RAMPS[rampMode];
-  const ramp = Array.from(rampRaw.length >= 2 ? rampRaw : " .:-=+*#%@");
+  const ramp = Array.from(resolveGlyphRamp(glyph.mode, glyph.customRamp));
   const cutoff = clamp(glyph.asciiCutoff, 0, 240);
   const denom = Math.max(1, 255 - cutoff);
   const lines: string[] = new Array(rows);

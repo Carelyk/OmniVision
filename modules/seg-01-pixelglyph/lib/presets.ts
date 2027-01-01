@@ -226,3 +226,15 @@ export function normalizeCustomRamp(raw: string): string {
   }).join("");
   return cleaned.startsWith(" ") ? cleaned : ` ${cleaned}`;
 }
+
+/**
+ * Resolve the active density ramp for ASCII-family modes.
+ * A user-supplied custom ramp applies to Letters, Numbers and Symbols; every other mode
+ * keeps its built-in ramp. The result is always at least two characters long.
+ */
+export function resolveGlyphRamp(mode: GlyphMode, customRamp: string): string {
+  const supportsCustom = mode === "letters" || mode === "numbers" || mode === "symbols";
+  const builtin = supportsCustom ? GLYPH_RAMPS[mode] : GLYPH_RAMPS.symbols;
+  const raw = supportsCustom && customRamp ? normalizeCustomRamp(customRamp) : builtin;
+  return raw.length >= 2 ? raw : " .:-=+*#%@";
+}

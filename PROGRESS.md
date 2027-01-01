@@ -155,3 +155,9 @@
 - [x] [DONE] 12.6 Local Model & Dependency Manager (Tool Hub): `backend/routers/tool_manager.py` catalog + async pip install job, `components/model-manager.tsx`, `lib/tool-catalog.ts`; `tests/tool-catalog.test.ts`.
 - [x] [DONE] 12.7 Golden project tests: `tests/golden.test.ts` covers one deterministic mainline project per segment.
 - [x] [DONE] 12.8 Verification gate: bun test 163 pass / 0 fail across 14 files; typecheck exit 0; lint 0 errors 0 warnings; next build OK; python compileall exit 0; `backend/test_smoke.py` 9/9 passed on live backend 23005; Playwright headless on production build 23008: v2 flow 44/44 and workspace persistence 16/16, zero console errors.
+
+## Phase 13: PixelGlyph Pro Upgrade (Segments 01)
+
+- [x] [DONE] 13.1 Custom Character Ramp restored for Letters and Numbers in addition to Symbols: `modules/seg-01-pixelglyph/components/glyph-panel.tsx` shows `#custom-ramp` for `letters`, `numbers`, and `symbols` with the matching built-in placeholder; `modules/seg-01-pixelglyph/lib/presets.ts` adds `resolveGlyphRamp(mode, customRamp)`; `workers/glyph.worker.ts` `renderAscii` now uses that resolver so a user ramp applies to all three ASCII-family modes and Braille/Blocks/Box Line keep their own output. Verified in Playwright on build 23008: ramp input visible only for Letters/Numbers/Symbols, placeholder correct per mode, no console errors.
+- [x] [DONE] 13.2 Re-verified that Text Type tool and the four Glyph Stamp groups (49 glyphs) still exist in the Edit tab after the ramp change; no feature removed.
+- [x] [DONE] 13.3 Verification gate: `bun test` 164 pass / 0 fail across 14 files (1474 expect calls, new `resolveGlyphRamp` coverage); `bun run typecheck` exit 0; `bun run lint` 0 errors 0 warnings; `bun run build` exit 0.

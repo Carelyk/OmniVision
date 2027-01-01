@@ -10,6 +10,7 @@ import {
   baseCellSize,
   cellAspect,
   normalizeCustomRamp,
+  resolveGlyphRamp,
   subPixelGrid,
 } from "../modules/seg-01-pixelglyph/lib/presets";
 
@@ -81,5 +82,18 @@ describe("glyph modes and presets", () => {
     expect(normalizeCustomRamp(" #@")).toBe(" #@");
     expect(normalizeCustomRamp("a\x01b\u2800c")).toBe(" abc");
     expect(normalizeCustomRamp("")).toBe(" ");
+  });
+
+  test("resolveGlyphRamp accepts a custom ramp for Letters, Numbers and Symbols only", () => {
+    expect(resolveGlyphRamp("letters", "@#%")).toBe(" @#%");
+    expect(resolveGlyphRamp("numbers", "0123456789")).toBe(" 0123456789");
+    expect(resolveGlyphRamp("symbols", " .oO@")).toBe(" .oO@");
+    expect(resolveGlyphRamp("letters", "")).toBe(GLYPH_RAMPS.letters);
+    expect(resolveGlyphRamp("numbers", "")).toBe(GLYPH_RAMPS.numbers);
+    expect(resolveGlyphRamp("symbols", "")).toBe(GLYPH_RAMPS.symbols);
+    expect(resolveGlyphRamp("braille", "@#%")).toBe(GLYPH_RAMPS.symbols);
+    expect(resolveGlyphRamp("blocks", "@#%")).toBe(GLYPH_RAMPS.symbols);
+    expect(resolveGlyphRamp("boxline", "@#%")).toBe(GLYPH_RAMPS.symbols);
+    expect(resolveGlyphRamp("symbols", " ")).toBe(" .:-=+*#%@");
   });
 });

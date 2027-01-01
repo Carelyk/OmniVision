@@ -30,7 +30,8 @@ export function GlyphPanel({
   const isBraille = settings.mode === "braille";
   const isBlocks = settings.mode === "blocks";
   const isBoxLine = settings.mode === "boxline";
-  const isSymbols = settings.mode === "symbols";
+  const supportsCustomRamp =
+    settings.mode === "letters" || settings.mode === "numbers" || settings.mode === "symbols";
 
   const ditherOptions: Array<{ value: DitherMode; label: string }> = [
     { value: "manual", label: t.ditherManual },
@@ -179,7 +180,7 @@ export function GlyphPanel({
               onChange={(asciiCutoff) => patch({ asciiCutoff })}
             />
             <p className="text-[11px] leading-relaxed text-muted-foreground">{t.backgroundCutoffHint}</p>
-            {isSymbols ? (
+            {supportsCustomRamp ? (
               <>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -199,7 +200,13 @@ export function GlyphPanel({
                     id="custom-ramp"
                     type="text"
                     value={settings.customRamp}
-                    placeholder={GLYPH_RAMPS.symbols}
+                    placeholder={
+                      settings.mode === "letters"
+                        ? GLYPH_RAMPS.letters
+                        : settings.mode === "numbers"
+                          ? GLYPH_RAMPS.numbers
+                          : GLYPH_RAMPS.symbols
+                    }
                     onChange={(e) => patch({ customRamp: e.target.value })}
                     className="h-8 w-full rounded-lg border border-border bg-background px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary"
                   />
